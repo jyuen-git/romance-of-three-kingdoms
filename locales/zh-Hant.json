@@ -1,0 +1,15 @@
+{
+  "title": "三國演義",
+  "subtitle": "原型 — 5個軍閥、50名武將、20座城市",
+  "status": "狀態",
+  "playingAs": "播演角色",
+  "yourCities": "你的城市",
+  "yourOfficers": "你的武將",
+  "actionLog": "行動記錄",
+  "developCity": "發展所選城市（+農業）",
+  "year": "年份",
+  "turn": "回合",
+  "gold": "金錢",
+  "welcome": "歡迎來到《三國演義》原型。",
+  "playAsLiuBei": "你播演劉備。發展城市以壯大實力。"
+}
