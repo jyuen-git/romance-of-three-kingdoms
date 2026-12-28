@@ -48,14 +48,18 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `i18n.js` — `LOCALES` list and `t(key, vars)` with English fallback
 - `locales/en.json` and `locales/zh-Hant.json` — flat dictionaries with `domain.item` keys
 - `locales/fallback.js` — generated copy of the dictionaries for `file://` loading
-- `tools/locales.js` — checks key and placeholder parity and regenerates `locales/fallback.js`
+- `tools/locales.js` — checks key and placeholder parity, regenerates `locales/fallback.js` and then runs `tools/version.js`
+- `tools/version.js` — adds a content hash (`?v=...`) to every local CSS and JS URL in `index.html` and writes the page version to `index.html` and `version.json`
+- `version.json` — the current page version, checked by an inline script in `index.html`
 - `README.md` — basic overview
 
 ## Conventions
 - Game actions such as `develop(cityId)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM.
 - `render()` draws the UI from `gameState`, `cities`, `officers` and `ui`.
 - Every user-visible string lives in the locale files. Use named placeholders such as `{city}`.
-- After changing a locale file, run `node tools/locales.js` and commit the updated `locales/fallback.js`.
+- After changing a locale file, run `node tools/locales.js` and commit the updated `locales/fallback.js`, `index.html` and `version.json`.
+- After changing any CSS or JS file or `index.html`, run `node tools/version.js` and commit the updated `index.html` and `version.json`. GitHub Pages caches files for 10 minutes, and these versions make browsers pick up new deploys. `node tools/version.js --check` fails if the versions are out of date.
+- Over HTTP, the inline script in `index.html` compares its version with `version.json` and reloads a stale cached page at most once per version. It does nothing on `file://`.
 - Keep Traditional Chinese text at 13 px or larger.
 - Take colors and fonts from the tokens in `styles.css`. Map colors use the `--map-*` tokens.
 

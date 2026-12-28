@@ -36,6 +36,8 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `locales/en.json`, `locales/zh-Hant.json` — translations, including every city, officer and faction name
 - `locales/fallback.js` — generated copy of the translations for opening `index.html` as a file
 - `tools/locales.js` — checks the locale files and regenerates `locales/fallback.js`
+- `tools/version.js` — versions the CSS and JS URLs in `index.html` and writes `version.json`
+- `version.json` — the current page version, used to reload a stale cached page
 
 ## Editing translations
 Edit `locales/en.json` and `locales/zh-Hant.json` together, keeping the same keys in both, then run:
@@ -48,6 +50,8 @@ To add a language, copy `locales/en.json` to `locales/<code>.json`, translate it
 
 ## Contributing
 Make changes on a branch and open a pull request to `main`. Merging to `main` updates the live GitHub Pages site.
+
+Before committing changes to `index.html`, CSS or JS, run `node tools/version.js` and commit the updated `index.html` and `version.json`.
 
 ## For Grok Build
 See `AGENTS.md` for full project context, bot team roles, and workflow.
