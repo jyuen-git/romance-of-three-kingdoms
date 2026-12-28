@@ -1,0 +1,19 @@
+{
+  "defaultLocale": "en",
+  "storageKey": "rotk.locale",
+  "fallbackLocale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "name": "English",
+      "nativeName": "English",
+      "file": "locales/en.json"
+    },
+    {
+      "code": "zh-TW",
+      "name": "Traditional Chinese",
+      "nativeName": "繁體中文",
+      "file": "locales/zh-TW.json"
+    }
+  ]
+}

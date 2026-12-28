@@ -3,45 +3,102 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Romance of the Three Kingdoms - Prototype</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 20px; background: #f4f1ea; color: #333; }
-    h1, h2 { color: #8b0000; }
-    .panel { background: white; border: 1px solid #ccc; padding: 15px; margin: 10px 0; border-radius: 8px; }
-    .city, .officer { margin: 5px 0; padding: 8px; background: #f9f9f9; border-left: 4px solid #8b0000; }
-    button { background: #8b0000; color: white; border: none; padding: 8px 16px; margin: 5px; cursor: pointer; border-radius: 4px; }
-    button:hover { background: #a00000; }
-    .status { font-weight: bold; }
-    #log { max-height: 150px; overflow-y: auto; background: #eee; padding: 10px; font-size: 0.9em; }
-  </style>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>Romance of the Three Kingdoms</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
-  <h1>Romance of the Three Kingdoms</h1>
-  <p><em>Prototype — 5 warlords, 50 officers, 20 cities</em></p>
+  <div class="app-shell">
+    <header class="menu-bar">
+      <div class="brand">
+        <h1 id="app-title">Romance of the Three Kingdoms</h1>
+        <p id="app-subtitle">Prototype</p>
+      </div>
+      <div class="menu-actions">
+        <label class="lang-switcher" for="language-select">
+          <span id="language-label">Language</span>
+          <select id="language-select" aria-label="Language"></select>
+        </label>
+        <button type="button" class="secondary" id="help-btn">Help</button>
+        <button type="button" class="secondary" id="reset-btn">New Game</button>
+      </div>
+    </header>
 
-  <div class="panel">
-    <h2>Status</h2>
-    <div id="status" class="status">Loading...</div>
-    <div id="player-info"></div>
+    <section class="status-bar" aria-live="polite">
+      <div class="status-chip"><span id="label-year">Year</span><strong id="value-year">200</strong></div>
+      <div class="status-chip"><span id="label-turn">Turn</span><strong id="value-turn">1</strong></div>
+      <div class="status-chip"><span id="label-gold">Gold</span><strong id="value-gold">1500</strong></div>
+      <div class="status-chip"><span id="label-faction">Faction</span><strong id="value-faction">Liu Bei</strong></div>
+      <div class="status-chip"><span id="label-cities">Cities</span><strong id="value-cities">3</strong></div>
+      <div class="status-chip"><span id="label-officers">Officers</span><strong id="value-officers">10</strong></div>
+    </section>
+
+    <main class="workspace">
+      <section class="map-stage">
+        <svg id="map-svg" viewBox="0 0 1000 780" preserveAspectRatio="xMidYMid meet"></svg>
+        <aside class="map-legend">
+          <h2 id="legend-title">Map Legend</h2>
+          <ul>
+            <li><span class="swatch" style="background:var(--rtk-map-river)"></span><span id="legend-yellow">Yellow River</span></li>
+            <li><span class="swatch" style="background:var(--rtk-map-river)"></span><span id="legend-yangtze">Yangtze River</span></li>
+            <li><span class="swatch" style="background:var(--rtk-map-road)"></span><span id="legend-roads">Roads</span></li>
+            <li><span class="swatch" style="background:var(--rtk-faction-cao)"></span><span id="legend-cao">Cao Cao</span></li>
+            <li><span class="swatch" style="background:var(--rtk-faction-liu)"></span><span id="legend-liu">Liu Bei</span></li>
+            <li><span class="swatch" style="background:var(--rtk-faction-sun)"></span><span id="legend-sun">Sun Quan</span></li>
+            <li><span class="swatch" style="background:var(--rtk-faction-yuan)"></span><span id="legend-yuan">Yuan Shao</span></li>
+            <li><span class="swatch" style="background:var(--rtk-faction-biao)"></span><span id="legend-biao">Liu Biao</span></li>
+            <li><span class="swatch" style="background:var(--rtk-faction-none)"></span><span id="legend-none">Unclaimed</span></li>
+          </ul>
+        </aside>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel">
+          <h2 id="panel-city-title">City</h2>
+          <div id="city-detail" class="detail-card"></div>
+        </section>
+        <section class="panel">
+          <h2 id="panel-commands-title">Commands</h2>
+          <div class="command-menu">
+            <label class="meta" for="city-select" id="command-city-label"></label>
+            <select id="city-select" class="city-select"></select>
+            <button type="button" id="develop-agri-btn">Develop Agriculture</button>
+            <button type="button" id="develop-commerce-btn">Develop Commerce</button>
+            <button type="button" id="end-turn-btn">End Turn</button>
+          </div>
+        </section>
+        <section class="panel">
+          <h2 id="panel-officer-title">Officer</h2>
+          <div id="officer-detail" class="detail-card"></div>
+        </section>
+        <section class="panel">
+          <h2 id="panel-cities-title">Your Cities</h2>
+          <div id="cities" class="city-list"></div>
+        </section>
+        <section class="panel">
+          <h2 id="panel-officers-title">Your Officers</h2>
+          <div id="officers" class="officer-list"></div>
+        </section>
+      </aside>
+    </main>
+
+    <section class="log-panel">
+      <h2 id="panel-log-title">Chronicle</h2>
+      <div id="log"></div>
+    </section>
   </div>
 
-  <div class="panel">
-    <h2>Your Cities</h2>
-    <div id="cities"></div>
-    <button onclick="developCity()">Develop Selected City (+Agriculture)</button>
-    <select id="city-select"></select>
-  </div>
+  <dialog id="help-dialog" class="help-dialog">
+    <h2 id="help-title">How to play</h2>
+    <p id="help-body"></p>
+    <button type="button" id="help-close">Close</button>
+  </dialog>
 
-  <div class="panel">
-    <h2>Your Officers</h2>
-    <div id="officers"></div>
-  </div>
-
-  <div class="panel">
-    <h2>Action Log</h2>
-    <div id="log"></div>
-  </div>
-
+  <script src="locales/fallback.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/graphics.js"></script>
+  <script src="js/map.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
