@@ -243,7 +243,7 @@ function renderMap() {
 
   renderOverlay();
 
-  document.getElementById("legend").innerHTML = ["liu", "cao", "sun", "yuan", "biao", null].map(f =>
+  document.getElementById("legend").innerHTML = [...FACTION_ORDER, null].map(f =>
     `<span class="legend-item"><span class="swatch" style="background:${factionColor(f)}"></span>${escapeHtml(factionName(f))}</span>`
   ).join("");
 }
