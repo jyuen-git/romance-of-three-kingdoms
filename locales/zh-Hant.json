@@ -31,6 +31,8 @@
   "map.zoomOut": "縮小",
   "map.reset": "重設視圖",
   "map.hint": "點選城池。拖曳平移，以 + / − 縮放。",
+  "map.hintNarrow": "點選城池。滑動以捲動畫面。以 + / − 縮放。",
+  "map.hintNarrowZoomed": "點選城池。拖曳平移，以 + / − 縮放。",
   "map.zoomLevel": "{percent}%",
   "map.legend": "勢力",
   "map.troopBadge": "{count} 千",
