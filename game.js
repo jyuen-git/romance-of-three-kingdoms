@@ -337,7 +337,7 @@ function renderDrawer() {
     <div class="eyebrow">${h(t("city.details"))}</div>
     <div class="city-head">
       <div class="city-icon">
-        <svg viewBox="-32 -46 64 70" width="56" height="61" aria-hidden="true">${cityGlyph(0, 0, tier, color, 24 / glyphWidth(tier))}</svg>
+        <svg viewBox="-40 -58 80 88" width="56" height="62" overflow="visible" aria-hidden="true">${cityGlyph(0, 0, tier, color, 24 / glyphWidth(tier))}</svg>
         ${troopBadge(city.troops)}
       </div>
       <div>
@@ -370,7 +370,10 @@ function renderDrawer() {
 
   // Domestic
   $("develop").disabled = !owned;
+  $("develop-quick").disabled = !owned;
   $("develop-note").textContent = owned ? t("action.developCost", { gold: DEVELOP_COST }) : t("action.notOwned");
+  $("city-quick-name").textContent = cityName(city.id);
+  $("city-quick-holder").textContent = t("city.holder", { faction: factionName(city.owner) });
   const mine = getPlayerCities();
   $("cities").innerHTML = mine.map(c => `
     <button type="button" class="city" data-select="${c.id}" aria-pressed="${c.id === city.id}" style="--faction:${factionColor(c.owner)}">
@@ -520,6 +523,7 @@ function bindInput() {
     render();
   });
   $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId));
+  $("develop-quick").addEventListener("click", () => runDevelop(ui.selectedCityId));
   $("log-toggle").addEventListener("click", () => {
     ui.logOpen = !ui.logOpen;
     renderChronicle();

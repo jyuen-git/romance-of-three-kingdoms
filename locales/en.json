@@ -31,6 +31,7 @@
   "map.zoomOut": "Zoom out",
   "map.reset": "Reset view",
   "map.hint": "Click a city. Drag to pan, use + / − to zoom.",
+  "map.hintNarrow": "Tap a city. Swipe to scroll the page. Use + / − to zoom, then drag to pan.",
   "map.zoomLevel": "{percent}%",
   "map.legend": "Factions",
   "map.troopBadge": "{count}k",
