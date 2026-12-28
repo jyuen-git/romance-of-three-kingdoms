@@ -1,463 +1,493 @@
 // Romance of the Three Kingdoms — Prototype
-// 5 warlords, 10 officers each, 20 major cities
-// City lon/lat values are historically grounded relative positions.
+// 5 warlords, 10 officers each, 20 major cities.
+// Display names live in locales/*.json, keyed by id.
 
 const factions = {
-  cao: { id: "cao", name: "Cao Cao", color: "#4a6fa5", capital: "xuchang" },
-  liu: { id: "liu", name: "Liu Bei", color: "#2d6a4f", capital: "xinye" },
-  sun: { id: "sun", name: "Sun Quan", color: "#e07a5f", capital: "jianye" },
-  yuan: { id: "yuan", name: "Yuan Shao", color: "#6d597a", capital: "ye" },
-  biao: { id: "biao", name: "Liu Biao", color: "#81b29a", capital: "xiangyang" }
+  cao: { id: "cao", color: "var(--wei)", capital: "xuchang", ruler: "cc" },
+  liu: { id: "liu", color: "var(--shu)", capital: "xinye", ruler: "lb" },
+  sun: { id: "sun", color: "var(--wu)", capital: "jianye", ruler: "sq" },
+  yuan: { id: "yuan", color: "var(--yuan)", capital: "ye", ruler: "ys" },
+  biao: { id: "biao", color: "var(--biao)", capital: "xiangyang", ruler: "lbiao" }
 };
 
-const INITIAL_CITIES = [
-  { id: "luoyang", name: "Luoyang", owner: "cao", population: 80000, agriculture: 50, commerce: 60, gold: 2000, troops: 15000, neighbors: ["xuchang", "changan"], lon: 112.45, lat: 34.62, labelDy: -20 },
-  { id: "changan", name: "Chang'an", owner: "cao", population: 70000, agriculture: 45, commerce: 55, gold: 1800, troops: 12000, neighbors: ["luoyang", "tianshui"], lon: 108.94, lat: 34.26, labelDy: 24 },
-  { id: "xuchang", name: "Xuchang", owner: "cao", population: 60000, agriculture: 55, commerce: 50, gold: 2500, troops: 18000, neighbors: ["luoyang", "nanyang"], lon: 113.85, lat: 34.04, labelDx: 24, labelDy: 6 },
-  { id: "ye", name: "Ye", owner: "yuan", population: 75000, agriculture: 60, commerce: 45, gold: 2200, troops: 20000, neighbors: ["beiping", "xuchang"], lon: 114.62, lat: 36.33, labelDy: 24 },
-  { id: "xiangyang", name: "Xiangyang", owner: "biao", population: 55000, agriculture: 50, commerce: 40, gold: 1500, troops: 10000, neighbors: ["xinye", "jiangling"], lon: 112.14, lat: 32.04, labelDx: -28, labelDy: 10 },
-  { id: "chengdu", name: "Chengdu", owner: "liu", population: 65000, agriculture: 70, commerce: 35, gold: 1200, troops: 8000, neighbors: ["hanzhong", "jiangzhou"], lon: 104.07, lat: 30.67, labelDy: 24 },
-  { id: "jianye", name: "Jianye", owner: "sun", population: 50000, agriculture: 40, commerce: 70, gold: 1800, troops: 14000, neighbors: ["hefei", "jiangling"], lon: 118.80, lat: 32.06, labelDx: 22, labelDy: 16 },
-  { id: "xiapi", name: "Xiapi", owner: "cao", population: 45000, agriculture: 40, commerce: 50, gold: 1000, troops: 8000, neighbors: ["xuchang", "jianye"], lon: 117.96, lat: 34.31, labelDy: -20 },
-  { id: "hanzhong", name: "Hanzhong", owner: null, population: 30000, agriculture: 35, commerce: 25, gold: 600, troops: 4000, neighbors: ["chengdu", "changan"], lon: 107.02, lat: 33.07, labelDx: -18, labelDy: 16 },
-  { id: "jiangling", name: "Jiangling", owner: "biao", population: 48000, agriculture: 45, commerce: 40, gold: 1100, troops: 9000, neighbors: ["xiangyang", "jianye"], lon: 112.19, lat: 30.35, labelDy: 24 },
-  { id: "xinye", name: "Xinye", owner: "liu", population: 35000, agriculture: 40, commerce: 30, gold: 800, troops: 6000, neighbors: ["xiangyang", "nanyang"], lon: 112.36, lat: 32.52, labelDx: 24, labelDy: 12 },
-  { id: "beiping", name: "Beiping", owner: "yuan", population: 40000, agriculture: 35, commerce: 40, gold: 900, troops: 7000, neighbors: ["ye"], lon: 116.40, lat: 39.90, labelDy: 24 },
-  { id: "tianshui", name: "Tianshui", owner: null, population: 28000, agriculture: 30, commerce: 20, gold: 500, troops: 3000, neighbors: ["changan"], lon: 105.72, lat: 34.58, labelDy: -20 },
-  { id: "hefei", name: "Hefei", owner: "sun", population: 38000, agriculture: 40, commerce: 45, gold: 1000, troops: 7000, neighbors: ["jianye", "shouchun"], lon: 117.23, lat: 31.82, labelDx: -26, labelDy: 16 },
-  { id: "changsha", name: "Changsha", owner: "biao", population: 42000, agriculture: 50, commerce: 35, gold: 900, troops: 6000, neighbors: ["jiangling"], lon: 112.94, lat: 28.23, labelDy: 24 },
-  { id: "nanyang", name: "Nanyang", owner: "cao", population: 50000, agriculture: 45, commerce: 40, gold: 1200, troops: 10000, neighbors: ["xuchang", "xinye"], lon: 112.53, lat: 33.00, labelDx: 28, labelDy: -14 },
-  { id: "shouchun", name: "Shouchun", owner: "sun", population: 36000, agriculture: 35, commerce: 40, gold: 800, troops: 5000, neighbors: ["hefei"], lon: 116.78, lat: 32.57, labelDx: -22, labelDy: -18 },
-  { id: "wuwei", name: "Wuwei", owner: null, population: 22000, agriculture: 25, commerce: 15, gold: 400, troops: 2000, neighbors: ["tianshui"], lon: 102.64, lat: 37.93, labelDy: 24 },
-  { id: "jianning", name: "Jianning", owner: null, population: 25000, agriculture: 30, commerce: 20, gold: 450, troops: 2500, neighbors: ["chengdu"], lon: 103.80, lat: 25.50, labelDy: 24 },
-  { id: "jiangzhou", name: "Jiangzhou", owner: "liu", population: 32000, agriculture: 40, commerce: 25, gold: 700, troops: 4500, neighbors: ["chengdu"], lon: 106.55, lat: 29.56, labelDy: 24 }
+const cities = [
+  { id: "luoyang", owner: "cao", population: 80000, agriculture: 50, commerce: 60, gold: 2000, troops: 15000, neighbors: ["xuchang", "changan"] },
+  { id: "changan", owner: "cao", population: 70000, agriculture: 45, commerce: 55, gold: 1800, troops: 12000, neighbors: ["luoyang", "tianshui"] },
+  { id: "xuchang", owner: "cao", population: 60000, agriculture: 55, commerce: 50, gold: 2500, troops: 18000, neighbors: ["luoyang", "nanyang"] },
+  { id: "ye", owner: "yuan", population: 75000, agriculture: 60, commerce: 45, gold: 2200, troops: 20000, neighbors: ["beiping", "xuchang"] },
+  { id: "xiangyang", owner: "biao", population: 55000, agriculture: 50, commerce: 40, gold: 1500, troops: 10000, neighbors: ["xinye", "jiangling"] },
+  { id: "chengdu", owner: "liu", population: 65000, agriculture: 70, commerce: 35, gold: 1200, troops: 8000, neighbors: ["hanzhong", "jiangzhou"] },
+  { id: "jianye", owner: "sun", population: 50000, agriculture: 40, commerce: 70, gold: 1800, troops: 14000, neighbors: ["hefei", "jiangling"] },
+  { id: "xiapi", owner: "cao", population: 45000, agriculture: 40, commerce: 50, gold: 1000, troops: 8000, neighbors: ["xuchang", "jianye"] },
+  { id: "hanzhong", owner: null, population: 30000, agriculture: 35, commerce: 25, gold: 600, troops: 4000, neighbors: ["chengdu", "changan"] },
+  { id: "jiangling", owner: "biao", population: 48000, agriculture: 45, commerce: 40, gold: 1100, troops: 9000, neighbors: ["xiangyang", "jianye"] },
+  { id: "xinye", owner: "liu", population: 35000, agriculture: 40, commerce: 30, gold: 800, troops: 6000, neighbors: ["xiangyang", "nanyang"] },
+  { id: "beiping", owner: "yuan", population: 40000, agriculture: 35, commerce: 40, gold: 900, troops: 7000, neighbors: ["ye"] },
+  { id: "tianshui", owner: null, population: 28000, agriculture: 30, commerce: 20, gold: 500, troops: 3000, neighbors: ["changan"] },
+  { id: "hefei", owner: "sun", population: 38000, agriculture: 40, commerce: 45, gold: 1000, troops: 7000, neighbors: ["jianye", "shouchun"] },
+  { id: "changsha", owner: "biao", population: 42000, agriculture: 50, commerce: 35, gold: 900, troops: 6000, neighbors: ["jiangling"] },
+  { id: "nanyang", owner: "cao", population: 50000, agriculture: 45, commerce: 40, gold: 1200, troops: 10000, neighbors: ["xuchang", "xinye"] },
+  { id: "shouchun", owner: "sun", population: 36000, agriculture: 35, commerce: 40, gold: 800, troops: 5000, neighbors: ["hefei"] },
+  { id: "wuwei", owner: null, population: 22000, agriculture: 25, commerce: 15, gold: 400, troops: 2000, neighbors: ["tianshui"] },
+  { id: "jianning", owner: null, population: 25000, agriculture: 30, commerce: 20, gold: 450, troops: 2500, neighbors: ["chengdu"] },
+  { id: "jiangzhou", owner: "liu", population: 32000, agriculture: 40, commerce: 25, gold: 700, troops: 4500, neighbors: ["chengdu"] }
 ];
 
-const INITIAL_OFFICERS = [
-  { id: "cc", name: "Cao Cao", faction: "cao", leadership: 92, force: 72, intelligence: 91, loyalty: 100, location: "xuchang" },
-  { id: "xhd", name: "Xiahou Dun", faction: "cao", leadership: 85, force: 90, intelligence: 60, loyalty: 95, location: "xuchang" },
-  { id: "xhy", name: "Xiahou Yuan", faction: "cao", leadership: 82, force: 88, intelligence: 58, loyalty: 90, location: "changan" },
-  { id: "cr", name: "Cao Ren", faction: "cao", leadership: 84, force: 80, intelligence: 65, loyalty: 92, location: "luoyang" },
-  { id: "zl", name: "Zhang Liao", faction: "cao", leadership: 88, force: 89, intelligence: 70, loyalty: 88, location: "xuchang" },
-  { id: "xc", name: "Xu Chu", faction: "cao", leadership: 70, force: 97, intelligence: 40, loyalty: 90, location: "xuchang" },
-  { id: "gj", name: "Guo Jia", faction: "cao", leadership: 60, force: 30, intelligence: 98, loyalty: 85, location: "xuchang" },
-  { id: "xy", name: "Xun Yu", faction: "cao", leadership: 75, force: 35, intelligence: 96, loyalty: 90, location: "xuchang" },
-  { id: "dw", name: "Dian Wei", faction: "cao", leadership: 65, force: 96, intelligence: 45, loyalty: 88, location: "luoyang" },
-  { id: "yj", name: "Yue Jin", faction: "cao", leadership: 80, force: 85, intelligence: 55, loyalty: 85, location: "nanyang" },
-  { id: "lb", name: "Liu Bei", faction: "liu", leadership: 88, force: 70, intelligence: 75, loyalty: 100, location: "xinye" },
-  { id: "gy", name: "Guan Yu", faction: "liu", leadership: 90, force: 97, intelligence: 75, loyalty: 100, location: "xinye" },
-  { id: "zf", name: "Zhang Fei", faction: "liu", leadership: 82, force: 98, intelligence: 40, loyalty: 100, location: "xinye" },
-  { id: "zy", name: "Zhao Yun", faction: "liu", leadership: 88, force: 96, intelligence: 75, loyalty: 95, location: "xinye" },
-  { id: "zgl", name: "Zhuge Liang", faction: "liu", leadership: 92, force: 30, intelligence: 100, loyalty: 95, location: "xinye" },
-  { id: "pt", name: "Pang Tong", faction: "liu", leadership: 75, force: 40, intelligence: 97, loyalty: 90, location: "chengdu" },
-  { id: "hz", name: "Huang Zhong", faction: "liu", leadership: 80, force: 93, intelligence: 60, loyalty: 85, location: "chengdu" },
-  { id: "mc", name: "Ma Chao", faction: "liu", leadership: 85, force: 95, intelligence: 55, loyalty: 80, location: "chengdu" },
-  { id: "wy", name: "Wei Yan", faction: "liu", leadership: 82, force: 90, intelligence: 65, loyalty: 75, location: "hanzhong" },
-  { id: "jw", name: "Jiang Wei", faction: "liu", leadership: 86, force: 85, intelligence: 88, loyalty: 90, location: "chengdu" },
-  { id: "sq", name: "Sun Quan", faction: "sun", leadership: 85, force: 65, intelligence: 80, loyalty: 100, location: "jianye" },
-  { id: "zyu", name: "Zhou Yu", faction: "sun", leadership: 90, force: 70, intelligence: 96, loyalty: 95, location: "jianye" },
-  { id: "lx", name: "Lu Xun", faction: "sun", leadership: 88, force: 60, intelligence: 94, loyalty: 90, location: "jianye" },
-  { id: "hd", name: "Huang Gai", faction: "sun", leadership: 78, force: 85, intelligence: 65, loyalty: 88, location: "jianye" },
-  { id: "td", name: "Taishi Ci", faction: "sun", leadership: 80, force: 92, intelligence: 60, loyalty: 85, location: "hefei" },
-  { id: "gn", name: "Gan Ning", faction: "sun", leadership: 82, force: 94, intelligence: 55, loyalty: 80, location: "jianye" },
-  { id: "ls", name: "Lu Su", faction: "sun", leadership: 75, force: 50, intelligence: 90, loyalty: 92, location: "jianye" },
-  { id: "sc", name: "Sun Ce", faction: "sun", leadership: 88, force: 90, intelligence: 70, loyalty: 95, location: "jianye" },
-  { id: "zm", name: "Zhang Zhao", faction: "sun", leadership: 70, force: 40, intelligence: 88, loyalty: 85, location: "jianye" },
-  { id: "zs", name: "Zhou Tai", faction: "sun", leadership: 78, force: 88, intelligence: 50, loyalty: 90, location: "shouchun" },
-  { id: "ys", name: "Yuan Shao", faction: "yuan", leadership: 70, force: 55, intelligence: 65, loyalty: 100, location: "ye" },
-  { id: "yl", name: "Yan Liang", faction: "yuan", leadership: 75, force: 92, intelligence: 40, loyalty: 80, location: "ye" },
-  { id: "wc", name: "Wen Chou", faction: "yuan", leadership: 72, force: 90, intelligence: 35, loyalty: 78, location: "ye" },
-  { id: "ty", name: "Tian Feng", faction: "yuan", leadership: 60, force: 30, intelligence: 90, loyalty: 70, location: "ye" },
-  { id: "js", name: "Ju Shou", faction: "yuan", leadership: 65, force: 35, intelligence: 88, loyalty: 75, location: "ye" },
-  { id: "yt", name: "Yuan Tan", faction: "yuan", leadership: 68, force: 70, intelligence: 50, loyalty: 85, location: "ye" },
-  { id: "yxi", name: "Yuan Xi", faction: "yuan", leadership: 60, force: 65, intelligence: 45, loyalty: 80, location: "beiping" },
-  { id: "ysh", name: "Yuan Shang", faction: "yuan", leadership: 62, force: 60, intelligence: 55, loyalty: 82, location: "ye" },
-  { id: "sqiong", name: "Chunyu Qiong", faction: "yuan", leadership: 70, force: 75, intelligence: 40, loyalty: 70, location: "ye" },
-  { id: "ga", name: "Gao Lan", faction: "yuan", leadership: 72, force: 80, intelligence: 50, loyalty: 75, location: "ye" },
-  { id: "lbiao", name: "Liu Biao", faction: "biao", leadership: 65, force: 40, intelligence: 70, loyalty: 100, location: "xiangyang" },
-  { id: "cm", name: "Cai Mao", faction: "biao", leadership: 70, force: 75, intelligence: 55, loyalty: 70, location: "xiangyang" },
-  { id: "kz", name: "Kuai Liang", faction: "biao", leadership: 55, force: 25, intelligence: 85, loyalty: 75, location: "xiangyang" },
-  { id: "ky", name: "Kuai Yue", faction: "biao", leadership: 50, force: 30, intelligence: 82, loyalty: 70, location: "xiangyang" },
-  { id: "lqi", name: "Liu Qi", faction: "biao", leadership: 60, force: 55, intelligence: 60, loyalty: 80, location: "jiangling" },
-  { id: "lc", name: "Liu Cong", faction: "biao", leadership: 50, force: 40, intelligence: 45, loyalty: 65, location: "xiangyang" },
-  { id: "wl", name: "Wang Wei", faction: "biao", leadership: 65, force: 70, intelligence: 50, loyalty: 60, location: "xiangyang" },
-  { id: "hzb", name: "Huang Zu", faction: "biao", leadership: 60, force: 65, intelligence: 40, loyalty: 55, location: "jiangling" },
-  { id: "cx", name: "Chen Sheng", faction: "biao", leadership: 55, force: 60, intelligence: 45, loyalty: 60, location: "changsha" },
-  { id: "zyue", name: "Zhang Yun", faction: "biao", leadership: 58, force: 50, intelligence: 55, loyalty: 65, location: "xiangyang" }
+// 10 officers per faction (50 total)
+const officers = [
+  // Cao Cao
+  { id: "cc", faction: "cao", leadership: 92, force: 72, intelligence: 91, loyalty: 100, location: "xuchang" },
+  { id: "xhd", faction: "cao", leadership: 85, force: 90, intelligence: 60, loyalty: 95, location: "xuchang" },
+  { id: "xhy", faction: "cao", leadership: 82, force: 88, intelligence: 58, loyalty: 90, location: "changan" },
+  { id: "cr", faction: "cao", leadership: 84, force: 80, intelligence: 65, loyalty: 92, location: "luoyang" },
+  { id: "zl", faction: "cao", leadership: 88, force: 89, intelligence: 70, loyalty: 88, location: "xuchang" },
+  { id: "xc", faction: "cao", leadership: 70, force: 97, intelligence: 40, loyalty: 90, location: "xuchang" },
+  { id: "gj", faction: "cao", leadership: 60, force: 30, intelligence: 98, loyalty: 85, location: "xuchang" },
+  { id: "xy", faction: "cao", leadership: 75, force: 35, intelligence: 96, loyalty: 90, location: "xuchang" },
+  { id: "dw", faction: "cao", leadership: 65, force: 96, intelligence: 45, loyalty: 88, location: "luoyang" },
+  { id: "yj", faction: "cao", leadership: 80, force: 85, intelligence: 55, loyalty: 85, location: "nanyang" },
+
+  // Liu Bei
+  { id: "lb", faction: "liu", leadership: 88, force: 70, intelligence: 75, loyalty: 100, location: "xinye" },
+  { id: "gy", faction: "liu", leadership: 90, force: 97, intelligence: 75, loyalty: 100, location: "xinye" },
+  { id: "zf", faction: "liu", leadership: 82, force: 98, intelligence: 40, loyalty: 100, location: "xinye" },
+  { id: "zy", faction: "liu", leadership: 88, force: 96, intelligence: 75, loyalty: 95, location: "xinye" },
+  { id: "zgl", faction: "liu", leadership: 92, force: 30, intelligence: 100, loyalty: 95, location: "xinye" },
+  { id: "pt", faction: "liu", leadership: 75, force: 40, intelligence: 97, loyalty: 90, location: "chengdu" },
+  { id: "hz", faction: "liu", leadership: 80, force: 93, intelligence: 60, loyalty: 85, location: "chengdu" },
+  { id: "mc", faction: "liu", leadership: 85, force: 95, intelligence: 55, loyalty: 80, location: "chengdu" },
+  { id: "wy", faction: "liu", leadership: 82, force: 90, intelligence: 65, loyalty: 75, location: "hanzhong" },
+  { id: "jw", faction: "liu", leadership: 86, force: 85, intelligence: 88, loyalty: 90, location: "chengdu" },
+
+  // Sun Quan
+  { id: "sq", faction: "sun", leadership: 85, force: 65, intelligence: 80, loyalty: 100, location: "jianye" },
+  { id: "zyu", faction: "sun", leadership: 90, force: 70, intelligence: 96, loyalty: 95, location: "jianye" },
+  { id: "lx", faction: "sun", leadership: 88, force: 60, intelligence: 94, loyalty: 90, location: "jianye" },
+  { id: "hd", faction: "sun", leadership: 78, force: 85, intelligence: 65, loyalty: 88, location: "jianye" },
+  { id: "td", faction: "sun", leadership: 80, force: 92, intelligence: 60, loyalty: 85, location: "hefei" },
+  { id: "gn", faction: "sun", leadership: 82, force: 94, intelligence: 55, loyalty: 80, location: "jianye" },
+  { id: "ls", faction: "sun", leadership: 75, force: 50, intelligence: 90, loyalty: 92, location: "jianye" },
+  { id: "sc", faction: "sun", leadership: 88, force: 90, intelligence: 70, loyalty: 95, location: "jianye" },
+  { id: "zm", faction: "sun", leadership: 70, force: 40, intelligence: 88, loyalty: 85, location: "jianye" },
+  { id: "zs", faction: "sun", leadership: 78, force: 88, intelligence: 50, loyalty: 90, location: "shouchun" },
+
+  // Yuan Shao
+  { id: "ys", faction: "yuan", leadership: 70, force: 55, intelligence: 65, loyalty: 100, location: "ye" },
+  { id: "yl", faction: "yuan", leadership: 75, force: 92, intelligence: 40, loyalty: 80, location: "ye" },
+  { id: "wc", faction: "yuan", leadership: 72, force: 90, intelligence: 35, loyalty: 78, location: "ye" },
+  { id: "ty", faction: "yuan", leadership: 60, force: 30, intelligence: 90, loyalty: 70, location: "ye" },
+  { id: "js", faction: "yuan", leadership: 65, force: 35, intelligence: 88, loyalty: 75, location: "ye" },
+  { id: "yt", faction: "yuan", leadership: 68, force: 70, intelligence: 50, loyalty: 85, location: "ye" },
+  { id: "yxi", faction: "yuan", leadership: 60, force: 65, intelligence: 45, loyalty: 80, location: "beiping" },
+  { id: "ysh", faction: "yuan", leadership: 62, force: 60, intelligence: 55, loyalty: 82, location: "ye" },
+  { id: "sqiong", faction: "yuan", leadership: 70, force: 75, intelligence: 40, loyalty: 70, location: "ye" },
+  { id: "ga", faction: "yuan", leadership: 72, force: 80, intelligence: 50, loyalty: 75, location: "ye" },
+
+  // Liu Biao
+  { id: "lbiao", faction: "biao", leadership: 65, force: 40, intelligence: 70, loyalty: 100, location: "xiangyang" },
+  { id: "cm", faction: "biao", leadership: 70, force: 75, intelligence: 55, loyalty: 70, location: "xiangyang" },
+  { id: "kz", faction: "biao", leadership: 55, force: 25, intelligence: 85, loyalty: 75, location: "xiangyang" },
+  { id: "ky", faction: "biao", leadership: 50, force: 30, intelligence: 82, loyalty: 70, location: "xiangyang" },
+  { id: "lqi", faction: "biao", leadership: 60, force: 55, intelligence: 60, loyalty: 80, location: "jiangling" },
+  { id: "lc", faction: "biao", leadership: 50, force: 40, intelligence: 45, loyalty: 65, location: "xiangyang" },
+  { id: "wl", faction: "biao", leadership: 65, force: 70, intelligence: 50, loyalty: 60, location: "xiangyang" },
+  { id: "hzb", faction: "biao", leadership: 60, force: 65, intelligence: 40, loyalty: 55, location: "jiangling" },
+  { id: "cx", faction: "biao", leadership: 55, force: 60, intelligence: 45, loyalty: 60, location: "changsha" },
+  { id: "zyue", faction: "biao", leadership: 58, force: 50, intelligence: 55, loyalty: 65, location: "xiangyang" }
 ];
+
+
+const initialCities = JSON.stringify(cities);
+const initialOfficers = JSON.stringify(officers);
+
+let playerFaction = "liu"; // You play as Liu Bei
+let gameState = { year: 200, turn: 1, gold: 1500 };
+let chronicle = []; // newest first: { key, vars }
+
+const ui = {
+  lang: "en",
+  screen: "title",
+  selectedCityId: "xinye",
+  drawerTab: "domestic",
+  logOpen: true,
+  camera: { x: 0, y: 0, k: 1 },
+  pickedFaction: "liu"
+};
 
 const DEVELOP_COST = 100;
-const DEVELOP_GAIN = 5;
+const SEASONS = ["spring", "summer", "autumn", "winter"];
+const TABS = ["domestic", "military", "personnel", "diplomacy"];
+const STATS = ["leadership", "force", "intelligence", "loyalty"];
 
-let cities = [];
-let officers = [];
-let playerFaction = "liu";
-let gameState = { year: 200, turn: 1, gold: 1500 };
-let selectedCityId = "xinye";
-let selectedOfficerId = "lb";
-let logEntries = [];
-let i18nReady = false;
+// Roads are two-way: the union of every city's neighbor list.
+const roads = (() => {
+  const seen = new Set();
+  const list = [];
+  for (const c of cities) {
+    for (const n of c.neighbors) {
+      const key = [c.id, n].sort().join("|");
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push([c.id, n]);
+      }
+    }
+  }
+  return list;
+})();
 
-function t(key, params) {
-  return window.I18N.t(key, params);
-}
-
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
-function cityName(id) {
-  return t("cities." + id);
-}
-
-function officerName(id) {
-  return t("officers." + id);
-}
-
-function factionName(id) {
-  return id ? t("factions." + id) : t("city.unowned");
-}
+// ---------- Lookups ----------
 
 function getCity(id) {
-  return cities.find(function (c) { return c.id === id; });
-}
-
-function getOfficer(id) {
-  return officers.find(function (o) { return o.id === id; });
+  return cities.find(c => c.id === id);
 }
 
 function getPlayerCities() {
-  return cities.filter(function (c) { return c.owner === playerFaction; });
+  return cities.filter(c => c.owner === playerFaction);
 }
 
 function getPlayerOfficers() {
-  return officers.filter(function (o) { return o.faction === playerFaction; });
+  return officers.filter(o => o.faction === playerFaction);
 }
 
-function log(key, params) {
-  logEntries.unshift({ key: key, params: params || {} });
-  renderLog();
+function roadsOf(id) {
+  return roads.filter(([a, b]) => a === id || b === id).map(([a, b]) => (a === id ? b : a));
 }
 
-function advanceTurn() {
-  gameState.turn += 1;
-  if (gameState.turn % 4 === 0) gameState.year += 1;
+function cityTier(city) {
+  if (Object.values(factions).some(f => f.capital === city.id)) return "capital";
+  return city.population >= 45000 ? "regional" : "town";
 }
 
-function developCity(kind) {
-  const city = getCity(selectedCityId);
+function officerRole(officer) {
+  if (factions[officer.faction] && factions[officer.faction].ruler === officer.id) return "ruler";
+  if (officer.intelligence >= 90 && officer.intelligence > officer.force) return "strategist";
+  return "general";
+}
+
+function season() {
+  return SEASONS[(gameState.turn - 1) % SEASONS.length];
+}
+
+// ---------- Actions (change state, return a result, never touch the DOM) ----------
+
+function develop(cityId) {
+  const city = getCity(cityId);
   if (!city || city.owner !== playerFaction) {
-    log("log.selectOwned");
-    return;
+    return { ok: false, messageKey: "log.selectOwned", vars: {} };
   }
   if (gameState.gold < DEVELOP_COST) {
-    log("log.notEnoughGold", { cost: DEVELOP_COST });
-    return;
+    return { ok: false, messageKey: "log.notEnoughGold", vars: {} };
   }
   gameState.gold -= DEVELOP_COST;
-  if (kind === "commerce") {
-    city.commerce = Math.min(100, city.commerce + DEVELOP_GAIN);
-    log("log.developedCommerce", { cityId: city.id, gain: DEVELOP_GAIN, cost: DEVELOP_COST });
-  } else {
-    city.agriculture = Math.min(100, city.agriculture + DEVELOP_GAIN);
-    city.population = Math.floor(city.population * 1.02);
-    log("log.developedAgri", { cityId: city.id, gain: DEVELOP_GAIN, cost: DEVELOP_COST });
-  }
-  advanceTurn();
-  render();
+  city.agriculture = Math.min(100, city.agriculture + 5);
+  city.population = Math.floor(city.population * 1.02);
+  gameState.turn += 1;
+  if (gameState.turn % 4 === 0) gameState.year += 1;
+  return { ok: true, messageKey: "log.developed", vars: { city: city.id } };
 }
 
-function endTurn() {
-  advanceTurn();
-  log("log.turnEnded", { turn: gameState.turn, year: gameState.year });
-  render();
-}
-
-function selectCity(id, silent) {
-  selectedCityId = id;
-  if (!silent) log("log.inspectedCity", { cityId: id });
-  render();
-}
-
-function selectOfficer(id) {
-  selectedOfficerId = id;
-  const officer = getOfficer(id);
-  if (officer) {
-    selectedCityId = officer.location;
-    log("log.inspectedOfficer", { officerId: id });
-  }
-  render();
-}
-
-function resetGame() {
-  cities = clone(INITIAL_CITIES);
-  officers = clone(INITIAL_OFFICERS);
+function newGame() {
+  cities.splice(0, cities.length, ...JSON.parse(initialCities));
+  officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
+  playerFaction = "liu";
   gameState = { year: 200, turn: 1, gold: 1500 };
-  selectedCityId = "xinye";
-  selectedOfficerId = "lb";
-  logEntries = [];
-  log("log.reset", { year: gameState.year });
-  log("log.playAs", { rulerId: playerFaction });
-  render();
-}
-
-function fillLanguageSwitcher() {
-  const select = document.getElementById("language-select");
-  const current = window.I18N.getLocale();
-  select.innerHTML = "";
-  window.I18N.availableLocales().forEach(function (locale) {
-    const option = document.createElement("option");
-    option.value = locale.code;
-    option.textContent = locale.nativeName;
-    if (locale.code === current) option.selected = true;
-    select.appendChild(option);
+  chronicle = [];
+  addLog("log.welcome");
+  addLog("log.intro");
+  Object.assign(ui, {
+    screen: "game",
+    selectedCityId: factions[playerFaction].capital,
+    drawerTab: "domestic",
+    logOpen: true,
+    camera: { x: 0, y: 0, k: 1 }
   });
 }
 
-function renderStaticText() {
-  document.getElementById("app-title").textContent = t("app.title");
-  document.getElementById("app-subtitle").textContent = t("app.subtitle");
-  document.getElementById("language-label").textContent = t("menu.language");
-  document.getElementById("help-btn").textContent = t("menu.help");
-  document.getElementById("reset-btn").textContent = t("menu.reset");
-  document.getElementById("help-title").textContent = t("help.title");
-  document.getElementById("help-body").textContent = t("help.body");
-  document.getElementById("help-close").textContent = t("menu.close");
-  document.getElementById("label-year").textContent = t("hud.year");
-  document.getElementById("label-turn").textContent = t("hud.turn");
-  document.getElementById("label-gold").textContent = t("hud.gold");
-  document.getElementById("label-faction").textContent = t("hud.faction");
-  document.getElementById("label-cities").textContent = t("hud.cities");
-  document.getElementById("label-officers").textContent = t("hud.officers");
-  document.getElementById("panel-city-title").textContent = t("panel.city");
-  document.getElementById("panel-officer-title").textContent = t("panel.officer");
-  document.getElementById("panel-commands-title").textContent = t("panel.commands");
-  document.getElementById("panel-cities-title").textContent = t("panel.yourCities");
-  document.getElementById("panel-officers-title").textContent = t("panel.yourOfficers");
-  document.getElementById("panel-log-title").textContent = t("panel.log");
-  document.getElementById("legend-title").textContent = t("panel.legend");
-  document.getElementById("legend-yellow").textContent = t("legend.yellowRiver");
-  document.getElementById("legend-yangtze").textContent = t("legend.yangtze");
-  document.getElementById("legend-roads").textContent = t("legend.roads");
-  document.getElementById("legend-cao").textContent = t("legend.cao");
-  document.getElementById("legend-liu").textContent = t("legend.liu");
-  document.getElementById("legend-sun").textContent = t("legend.sun");
-  document.getElementById("legend-yuan").textContent = t("legend.yuan");
-  document.getElementById("legend-biao").textContent = t("legend.biao");
-  document.getElementById("legend-none").textContent = t("legend.none");
-  document.getElementById("command-city-label").textContent = t("actions.selectCity");
-  document.getElementById("language-select").setAttribute("aria-label", t("menu.language"));
-  document.getElementById("develop-agri-btn").textContent = t("actions.developAgri");
-  document.getElementById("develop-commerce-btn").textContent = t("actions.developCommerce");
-  document.getElementById("end-turn-btn").textContent = t("actions.endTurn");
-  document.getElementById("map-svg").setAttribute("aria-label", t("panel.map"));
-  fillLanguageSwitcher();
+// vars hold ids, so old entries re-translate when the language changes.
+function addLog(key, vars = {}) {
+  chronicle.unshift({ key, vars });
 }
 
-function renderHud() {
-  document.getElementById("value-year").textContent = String(gameState.year);
-  document.getElementById("value-turn").textContent = String(gameState.turn);
-  document.getElementById("value-gold").textContent = String(gameState.gold);
-  document.getElementById("value-faction").textContent = factionName(playerFaction);
-  document.getElementById("value-cities").textContent = String(getPlayerCities().length);
-  document.getElementById("value-officers").textContent = String(getPlayerOfficers().length);
+// ---------- Names ----------
+
+const cityName = (id, locale) => t(`city.${id}`, null, locale);
+const officerName = (id, locale) => t(`officer.${id}`, null, locale);
+const factionName = (id, locale) => t(`faction.${id || "none"}`, null, locale);
+
+function joinList(items) {
+  return items.length ? items.join(t("app.listSeparator")) : t("app.none");
 }
 
-function neighborNames(city) {
-  return (city.neighbors || []).map(cityName).join(" · ");
+function logText({ key, vars }) {
+  const resolved = { ...vars };
+  if (vars.city) resolved.city = cityName(vars.city);
+  return t(key, resolved);
 }
 
-function renderCityDetail() {
-  const root = document.getElementById("city-detail");
-  const city = getCity(selectedCityId);
-  if (!city) {
-    root.innerHTML = "<p class='meta'>" + t("panel.noCity") + "</p>";
-    return;
-  }
-  const tier = window.ROTKGraphics.cityTier(city);
-  root.innerHTML =
-    "<div class='detail-head'>" +
-      "<div class='city-badge'>" + window.ROTKGraphics.cityIcon(city) + "</div>" +
-      "<div><strong>" + cityName(city.id) + "</strong>" +
-      "<div class='meta'>" + factionName(city.owner) + " · " + t("city.tier." + tier) + "</div></div>" +
-    "</div>" +
-    "<dl class='stat-grid'>" +
-      "<div><dt>" + t("stats.population") + "</dt><dd>" + city.population.toLocaleString() + "</dd></div>" +
-      "<div><dt>" + t("stats.agriculture") + "</dt><dd>" + city.agriculture + "</dd></div>" +
-      "<div><dt>" + t("stats.commerce") + "</dt><dd>" + city.commerce + "</dd></div>" +
-      "<div><dt>" + t("stats.gold") + "</dt><dd>" + city.gold + "</dd></div>" +
-      "<div><dt>" + t("stats.troops") + "</dt><dd>" + city.troops.toLocaleString() + "</dd></div>" +
-      "<div><dt>" + t("stats.owner") + "</dt><dd>" + factionName(city.owner) + "</dd></div>" +
-      "<div style='grid-column:1/-1'><dt>" + t("stats.neighbors") + "</dt><dd>" + neighborNames(city) + "</dd></div>" +
-    "</dl>";
-}
+// ---------- Rendering ----------
 
-function renderOfficerDetail() {
-  const root = document.getElementById("officer-detail");
-  const officer = getOfficer(selectedOfficerId);
-  if (!officer) {
-    root.innerHTML = "<p class='meta'>" + t("panel.noOfficer") + "</p>";
-    return;
-  }
-  const role = window.ROTKGraphics.officerRole(officer);
-  root.innerHTML =
-    "<div class='detail-head'>" +
-      window.ROTKGraphics.officerPortrait(officer, { label: officerName(officer.id) }) +
-      "<div><strong>" + officerName(officer.id) + "</strong>" +
-      "<div class='meta'>" + factionName(officer.faction) + " · " + t("role." + role) + "</div></div>" +
-    "</div>" +
-    "<dl class='stat-grid'>" +
-      "<div><dt>" + t("stats.leadership") + "</dt><dd>" + officer.leadership + "</dd></div>" +
-      "<div><dt>" + t("stats.force") + "</dt><dd>" + officer.force + "</dd></div>" +
-      "<div><dt>" + t("stats.intelligence") + "</dt><dd>" + officer.intelligence + "</dd></div>" +
-      "<div><dt>" + t("stats.loyalty") + "</dt><dd>" + officer.loyalty + "</dd></div>" +
-      "<div><dt>" + t("stats.location") + "</dt><dd>" + cityName(officer.location) + "</dd></div>" +
-      "<div><dt>" + t("stats.role") + "</dt><dd>" + t("role." + role) + "</dd></div>" +
-    "</dl>";
-}
-
-function renderCityList() {
-  const root = document.getElementById("cities");
-  const select = document.getElementById("city-select");
-  root.innerHTML = "";
-  select.innerHTML = "";
-  getPlayerCities().forEach(function (city) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "city-row" + (city.id === selectedCityId ? " is-selected" : "");
-    btn.innerHTML =
-      "<span class='city-badge'>" + window.ROTKGraphics.cityIcon(city) + "</span>" +
-      "<span><strong>" + cityName(city.id) + "</strong>" +
-      "<span class='meta'>" + t("stats.agriculture") + " " + city.agriculture +
-      " · " + t("stats.commerce") + " " + city.commerce +
-      " · " + t("stats.troops") + " " + city.troops + "</span></span>";
-    btn.addEventListener("click", function () { selectCity(city.id); });
-    root.appendChild(btn);
-
-    const option = document.createElement("option");
-    option.value = city.id;
-    option.textContent = cityName(city.id);
-    if (city.id === selectedCityId) option.selected = true;
-    select.appendChild(option);
-  });
-  if (!getCity(selectedCityId) || getCity(selectedCityId).owner !== playerFaction) {
-    const owned = getPlayerCities()[0];
-    if (owned) select.value = owned.id;
-  }
-}
-
-function renderOfficerList() {
-  const root = document.getElementById("officers");
-  root.innerHTML = "";
-  getPlayerOfficers().forEach(function (officer) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "officer-row" + (officer.id === selectedOfficerId ? " is-selected" : "");
-    btn.innerHTML =
-      window.ROTKGraphics.officerPortrait(officer, { label: officerName(officer.id) }) +
-      "<span><strong>" + officerName(officer.id) + "</strong>" +
-      "<span class='meta'>" + t("stats.leadership") + " " + officer.leadership +
-      " · " + t("stats.force") + " " + officer.force +
-      " · " + t("stats.intelligence") + " " + officer.intelligence +
-      " · " + cityName(officer.location) + "</span></span>";
-    btn.addEventListener("click", function () { selectOfficer(officer.id); });
-    root.appendChild(btn);
-  });
-}
-
-function renderLog() {
-  const logEl = document.getElementById("log");
-  logEl.innerHTML = "";
-  logEntries.forEach(function (entry) {
-    const row = document.createElement("div");
-    row.textContent = t(entry.key, resolveLogParams(entry));
-    logEl.appendChild(row);
-  });
-}
-
-function resolveLogParams(entry) {
-  const params = Object.assign({}, entry.params);
-  if (params.cityId) params.city = cityName(params.cityId);
-  if (params.officerId) params.officer = officerName(params.officerId);
-  if (params.rulerId) params.ruler = factionName(params.rulerId);
-  return params;
-}
-
-function renderMap() {
-  const svg = document.getElementById("map-svg");
-  window.ROTKMap.update(svg, cities, {
-    selectedCityId: selectedCityId,
-    t: t,
-    onSelectCity: function (id) { selectCity(id); }
-  });
-  svg.querySelectorAll(".map-city").forEach(function (node) {
-    const city = getCity(node.getAttribute("data-city-id"));
-    const label = node.querySelector(".city-label");
-    if (city && label) {
-      if (city.labelDx) label.setAttribute("x", city.labelDx);
-      if (city.labelDy) label.setAttribute("y", city.labelDy);
-    }
-  });
-}
-
-function renderCommands() {
-  const city = getCity(selectedCityId);
-  const owned = city && city.owner === playerFaction;
-  document.getElementById("develop-agri-btn").disabled = !owned;
-  document.getElementById("develop-commerce-btn").disabled = !owned;
-}
+const $ = id => document.getElementById(id);
+const h = escapeHtml;
 
 function render() {
-  renderStaticText();
-  renderHud();
-  renderCityDetail();
-  renderOfficerDetail();
-  renderCityList();
-  renderOfficerList();
-  renderCommands();
-  renderMap();
-  renderLog();
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-label]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); });
+  renderLanguageToggles();
+
+  $("title-screen").hidden = ui.screen !== "title";
+  $("game-screen").hidden = ui.screen !== "game";
+  renderTitle();
+  renderTopBar();
+  renderDrawer();
+  renderChronicle();
+  if (ui.screen === "game") renderMap();
 }
 
-function bindUi() {
-  document.getElementById("develop-agri-btn").addEventListener("click", function () {
-    developCity("agriculture");
-  });
-  document.getElementById("develop-commerce-btn").addEventListener("click", function () {
-    developCity("commerce");
-  });
-  document.getElementById("end-turn-btn").addEventListener("click", endTurn);
-  document.getElementById("city-select").addEventListener("change", function (ev) {
-    selectCity(ev.target.value);
-  });
-  document.getElementById("language-select").addEventListener("change", async function (ev) {
-    await window.I18N.setLocale(ev.target.value);
-  });
-  document.getElementById("reset-btn").addEventListener("click", resetGame);
-  document.getElementById("help-btn").addEventListener("click", function () {
-    document.getElementById("help-dialog").showModal();
-  });
-  document.getElementById("help-close").addEventListener("click", function () {
-    document.getElementById("help-dialog").close();
+function renderLanguageToggles() {
+  document.querySelectorAll(".lang-toggle").forEach(group => {
+    group.innerHTML = LOCALES.map(l =>
+      `<button type="button" class="lang-btn" data-lang="${l.code}" lang="${l.code}" title="${h(l.name)}" aria-pressed="${l.code === ui.lang}">${h(l.short)}</button>`
+    ).join("");
   });
 }
 
-window.I18N.onChange(function () {
-  if (i18nReady) {
-    const meta = window.I18N.localeMeta(window.I18N.getLocale());
-    log("log.language", { language: meta ? meta.nativeName : window.I18N.getLocale() });
+function renderTitle() {
+  const other = otherLocale();
+  $("title-other").textContent = t("app.title", null, other);
+  $("title-other").lang = other;
+  $("faction-list").innerHTML = ["liu", "cao", "sun", "yuan", "biao"].map(id =>
+    `<button type="button" class="faction-btn" data-faction="${id}" aria-pressed="${id === ui.pickedFaction}" style="--faction:${factionColor(id)}">
+      <span class="faction-name">${h(factionName(id))}</span>
+      <span class="faction-capital">${h(t("menu.capital", { city: cityName(factions[id].capital) }))}</span>
+    </button>`
+  ).join("");
+  const playable = ui.pickedFaction === "liu";
+  $("faction-note").hidden = playable;
+  $("new-game").disabled = !playable;
+}
+
+function renderTopBar() {
+  $("status").innerHTML = `
+    <strong class="status-year num">${h(t("hud.yearSeason", { year: gameState.year, season: t(`season.${season()}`) }))}</strong>
+    <span class="num" id="status-turn">${h(t("hud.turnValue", { turn: gameState.turn }))}</span>
+    <span class="num" id="status-gold">${h(t("hud.goldValue", { gold: formatNumber(gameState.gold) }))}</span>
+    <span class="status-food">${h(t("hud.foodValue"))}</span>`;
+  $("player-info").innerHTML = `<span class="swatch" style="background:${factionColor(playerFaction)}"></span>${h(t("hud.player", { faction: factionName(playerFaction) }))}`;
+}
+
+function statRow(labelKey, value, pct) {
+  const bar = pct === undefined ? "" : `<div class="bar"><span style="width:${pct}%"></span></div>`;
+  return `<div class="stat-row"><dt>${h(t(labelKey))}</dt><dd class="num">${h(value)}</dd>${bar}</div>`;
+}
+
+function renderDrawer() {
+  const city = getCity(ui.selectedCityId);
+  const color = factionColor(city.owner);
+  const tier = cityTier(city);
+  const owned = city.owner === playerFaction;
+  const other = otherLocale();
+  const here = officers.filter(o => o.location === city.id);
+
+  $("drawer").style.setProperty("--faction", color);
+  $("city-details").innerHTML = `
+    <div class="eyebrow">${h(t("city.details"))}</div>
+    <div class="city-head">
+      <div class="city-icon">
+        <svg viewBox="-32 -40 64 56" width="64" height="56" aria-hidden="true">${cityGlyph(0, 2, tier, color, 1.2)}</svg>
+        ${troopBadge(city.troops)}
+      </div>
+      <div>
+        <h2 class="city-name">${h(cityName(city.id))}</h2>
+        <div class="muted">${h(t("city.subtitle", { other: cityName(city.id, other), tier: t(`tier.${tier}`) }))}</div>
+      </div>
+    </div>
+    <div class="holder-badge">${h(t("city.holder", { faction: factionName(city.owner) }))}</div>
+    <dl class="stats">
+      ${statRow("city.population", formatNumber(city.population))}
+      ${statRow("city.agriculture", formatNumber(city.agriculture), city.agriculture)}
+      ${statRow("city.commerce", formatNumber(city.commerce), city.commerce)}
+      ${statRow("city.troops", formatNumber(city.troops))}
+      ${statRow("city.gold", formatNumber(city.gold))}
+      ${statRow("city.roads", joinList(roadsOf(city.id).map(id => cityName(id))))}
+      ${statRow("city.officersHere", joinList(here.map(o => officerName(o.id))))}
+    </dl>`;
+
+  for (const tab of TABS) {
+    const button = $(`tab-${tab}`);
+    const active = tab === ui.drawerTab;
+    button.setAttribute("aria-selected", active);
+    button.tabIndex = active ? 0 : -1;
+    $(`panel-${tab}`).hidden = !active;
   }
-  render();
-});
+  for (const tab of ["military", "diplomacy"]) {
+    $(`panel-${tab}`).textContent = t("tab.later", { tab: t(`tab.${tab}`) });
+  }
 
-document.addEventListener("DOMContentLoaded", async function () {
-  cities = clone(INITIAL_CITIES);
-  officers = clone(INITIAL_OFFICERS);
-  window.ROTKMap.mount(document.getElementById("map-svg"));
-  bindUi();
-  await window.I18N.init();
-  i18nReady = true;
-  log("log.welcome");
-  log("log.playAs", { rulerId: playerFaction });
+  // Domestic
+  $("develop").disabled = !owned;
+  $("develop-note").textContent = owned ? t("action.developCost", { gold: DEVELOP_COST }) : t("action.notOwned");
+  const mine = getPlayerCities();
+  $("cities").innerHTML = mine.map(c => `
+    <button type="button" class="city" data-select="${c.id}" aria-pressed="${c.id === city.id}" style="--faction:${factionColor(c.owner)}">
+      <strong>${h(cityName(c.id))}</strong>
+      <span class="num">${h(t("city.summary", {
+        population: formatNumber(c.population), agriculture: c.agriculture,
+        commerce: c.commerce, troops: formatNumber(c.troops)
+      }))}</span>
+    </button>`).join("");
+  const select = $("city-select");
+  select.innerHTML = mine.map(c => `<option value="${c.id}">${h(cityName(c.id))}</option>`).join("");
+  if (owned) select.value = city.id;
+  else select.selectedIndex = -1;
+
+  // Personnel
+  const roster = getPlayerOfficers();
+  const local = roster.filter(o => o.location === city.id);
+  const elsewhere = roster.filter(o => o.location !== city.id);
+  $("officers").innerHTML = `
+    <h3 class="section-title">${h(t("officer.here", { city: cityName(city.id) }))}</h3>
+    ${local.length ? local.map(officerCard).join("") : `<p class="muted">${h(t("officer.noneHere", { faction: factionName(playerFaction) }))}</p>`}
+    ${elsewhere.length ? `<h3 class="section-title">${h(t("officer.elsewhere"))}</h3>${elsewhere.map(officerRow).join("")}` : ""}`;
+}
+
+function officerLocation(o) {
+  const city = getCity(o.location);
+  if (!city) return t("app.unknown");
+  const name = cityName(city.id);
+  if (city.owner === o.faction) return name;
+  if (!city.owner) return t("officer.unclaimedCity", { city: name });
+  return t("officer.foreignCity", { city: name, faction: factionName(city.owner) });
+}
+
+function officerCard(o) {
+  const color = factionColor(o.faction);
+  const role = officerRole(o);
+  const name = officerName(o.id);
+  const other = otherLocale();
+  return `<article class="officer officer-card" data-officer="${o.id}" style="--faction:${color}">
+    ${officerPortrait(name, role, color)}
+    <div class="officer-body">
+      <div class="officer-head">
+        <strong class="officer-name">${h(name)}</strong>
+        <span class="muted" lang="${other}">${h(officerName(o.id, other))}</span>
+      </div>
+      <div class="muted">${h(t("officer.location", { role: t(`role.${role}`), city: officerLocation(o) }))}</div>
+      <div class="officer-stats">
+        ${STATS.map(s => `
+          <span class="muted">${h(t(`officer.${s}`))}</span>
+          <span class="bar"><span class="${o[s] >= 90 ? "high" : ""}" style="width:${o[s]}%"></span></span>
+          <span class="num">${o[s]}</span>`).join("")}
+      </div>
+    </div>
+  </article>`;
+}
+
+function officerRow(o) {
+  const color = factionColor(o.faction);
+  const role = officerRole(o);
+  const name = officerName(o.id);
+  return `<button type="button" class="officer officer-row" data-officer="${o.id}" data-select="${o.location}" style="--faction:${color}">
+    <span class="seal" aria-hidden="true">${sealChar(name)}</span>
+    <span class="row-body">
+      <span class="row-head">
+        <strong class="officer-name">${h(name)}</strong>
+        <svg class="role-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">${roleGlyph(role, "var(--vermilion)")}</svg>
+        <span class="muted">${h(t("officer.location", { role: t(`role.${role}`), city: officerLocation(o) }))}</span>
+      </span>
+      <span class="row-stats num">
+        ${STATS.map(s => `<span class="${o[s] >= 90 ? "high" : ""}">${h(t(`officer.${s}`))} ${o[s]}</span>`).join("")}
+      </span>
+    </span>
+  </button>`;
+}
+
+function renderChronicle() {
+  const toggle = $("log-toggle");
+  toggle.setAttribute("aria-expanded", ui.logOpen);
+  toggle.innerHTML = `<span aria-hidden="true">${ui.logOpen ? "▾" : "▸"}</span> ${h(t("hud.chronicle"))}`;
+  const logEl = $("log");
+  logEl.hidden = !ui.logOpen;
+  logEl.innerHTML = chronicle.map(entry => `<div class="log-entry">${h(logText(entry))}</div>`).join("");
+}
+
+// ---------- Input ----------
+
+function selectCity(id) {
+  if (!getCity(id)) return;
+  ui.selectedCityId = id;
+  renderDrawer();
+  renderMap();
+}
+
+function switchLanguage(code) {
+  ui.lang = setLocale(code);
+  render();
+}
+
+function runDevelop(cityId) {
+  const result = develop(cityId);
+  addLog(result.messageKey, result.vars);
+  render();
+}
+
+// Kept for anything that still drives the hidden #city-select.
+function developCity() {
+  runDevelop($("city-select").value);
+}
+
+function bindInput() {
+  document.addEventListener("click", e => {
+    const lang = e.target.closest("[data-lang]");
+    if (lang) return switchLanguage(lang.dataset.lang);
+    const pick = e.target.closest("[data-faction]");
+    if (pick) {
+      ui.pickedFaction = pick.dataset.faction;
+      renderTitle();
+      $("faction-list").querySelector(`[data-faction="${ui.pickedFaction}"]`).focus();
+      return;
+    }
+    const city = e.target.closest("[data-select]");
+    if (city) return selectCity(city.dataset.select);
+    const tab = e.target.closest("[data-tab]");
+    if (tab) {
+      ui.drawerTab = tab.dataset.tab;
+      renderDrawer();
+    }
+  });
+
+  $("tabs").addEventListener("keydown", e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    ui.drawerTab = TABS[(TABS.indexOf(ui.drawerTab) + step + TABS.length) % TABS.length];
+    renderDrawer();
+    $(`tab-${ui.drawerTab}`).focus();
+  });
+
+  $("new-game").addEventListener("click", () => {
+    if (ui.pickedFaction !== "liu") return;
+    newGame();
+    render();
+  });
+  $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId));
+  $("log-toggle").addEventListener("click", () => {
+    ui.logOpen = !ui.logOpen;
+    renderChronicle();
+  });
+
+  const menu = $("menu-dialog");
+  $("menu-open").addEventListener("click", () => menu.showModal());
+  $("menu-resume").addEventListener("click", () => menu.close());
+  $("menu-title").addEventListener("click", () => {
+    menu.close();
+    ui.screen = "title";
+    render();
+  });
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadLocales();
+  ui.lang = currentLocale;
+  initMap();
+  bindInput();
   render();
 });

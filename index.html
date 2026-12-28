@@ -3,102 +3,100 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Romance of the Three Kingdoms - Prototype</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>Romance of the Three Kingdoms</title>
-  <link rel="stylesheet" href="css/tokens.css">
-  <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="menu-bar">
-      <div class="brand">
-        <h1 id="app-title">Romance of the Three Kingdoms</h1>
-        <p id="app-subtitle">Prototype</p>
-      </div>
-      <div class="menu-actions">
-        <label class="lang-switcher" for="language-select">
-          <span id="language-label">Language</span>
-          <select id="language-select" aria-label="Language"></select>
-        </label>
-        <button type="button" class="secondary" id="help-btn">Help</button>
-        <button type="button" class="secondary" id="reset-btn">New Game</button>
+  <main id="title-screen" class="screen title-screen" hidden>
+    <h1 class="game-title" data-i18n="app.title"></h1>
+    <p id="title-other" class="title-other"></p>
+    <p class="muted" data-i18n="app.subtitle"></p>
+
+    <div class="title-actions">
+      <button type="button" id="new-game" class="primary large" data-i18n="menu.newGame"></button>
+      <button type="button" id="continue" class="large" data-i18n="menu.continue" disabled></button>
+    </div>
+
+    <h2 class="section-title" data-i18n="menu.factionSelect"></h2>
+    <div id="faction-list" class="faction-list"></div>
+    <p id="faction-note" class="warning" data-i18n="menu.onlyLiuBei" hidden></p>
+
+    <div class="lang-toggle" role="group" data-i18n-label="app.language"></div>
+    <p class="muted" data-i18n="menu.saveNote"></p>
+  </main>
+
+  <main id="game-screen" class="screen game-screen" hidden>
+    <header class="top-bar">
+      <div id="status" class="status"></div>
+      <div id="player-info" class="player-info"></div>
+      <div class="top-actions">
+        <div class="lang-toggle" role="group" data-i18n-label="app.language"></div>
+        <button type="button" id="menu-open" class="bar-btn" data-i18n="menu.open"></button>
       </div>
     </header>
 
-    <section class="status-bar" aria-live="polite">
-      <div class="status-chip"><span id="label-year">Year</span><strong id="value-year">200</strong></div>
-      <div class="status-chip"><span id="label-turn">Turn</span><strong id="value-turn">1</strong></div>
-      <div class="status-chip"><span id="label-gold">Gold</span><strong id="value-gold">1500</strong></div>
-      <div class="status-chip"><span id="label-faction">Faction</span><strong id="value-faction">Liu Bei</strong></div>
-      <div class="status-chip"><span id="label-cities">Cities</span><strong id="value-cities">3</strong></div>
-      <div class="status-chip"><span id="label-officers">Officers</span><strong id="value-officers">10</strong></div>
-    </section>
-
-    <main class="workspace">
-      <section class="map-stage">
-        <svg id="map-svg" viewBox="0 0 1000 780" preserveAspectRatio="xMidYMid meet"></svg>
-        <aside class="map-legend">
-          <h2 id="legend-title">Map Legend</h2>
-          <ul>
-            <li><span class="swatch" style="background:var(--rtk-map-river)"></span><span id="legend-yellow">Yellow River</span></li>
-            <li><span class="swatch" style="background:var(--rtk-map-river)"></span><span id="legend-yangtze">Yangtze River</span></li>
-            <li><span class="swatch" style="background:var(--rtk-map-road)"></span><span id="legend-roads">Roads</span></li>
-            <li><span class="swatch" style="background:var(--rtk-faction-cao)"></span><span id="legend-cao">Cao Cao</span></li>
-            <li><span class="swatch" style="background:var(--rtk-faction-liu)"></span><span id="legend-liu">Liu Bei</span></li>
-            <li><span class="swatch" style="background:var(--rtk-faction-sun)"></span><span id="legend-sun">Sun Quan</span></li>
-            <li><span class="swatch" style="background:var(--rtk-faction-yuan)"></span><span id="legend-yuan">Yuan Shao</span></li>
-            <li><span class="swatch" style="background:var(--rtk-faction-biao)"></span><span id="legend-biao">Liu Biao</span></li>
-            <li><span class="swatch" style="background:var(--rtk-faction-none)"></span><span id="legend-none">Unclaimed</span></li>
-          </ul>
-        </aside>
+    <div class="game-body">
+      <section class="map-area">
+        <div class="map-controls">
+          <button type="button" id="zoom-in" class="icon-btn" data-i18n-label="map.zoomIn">+</button>
+          <button type="button" id="zoom-out" class="icon-btn" data-i18n-label="map.zoomOut">−</button>
+          <button type="button" id="zoom-reset" class="compact-btn" data-i18n="map.reset"></button>
+          <span class="muted map-hint" data-i18n="map.hint"></span>
+          <span id="zoom-level" class="muted num"></span>
+        </div>
+        <svg id="map" viewBox="0 0 1000 700" width="100%" preserveAspectRatio="xMidYMid meet" role="group"></svg>
+        <div id="legend" class="legend" role="group" data-i18n-label="map.legend"></div>
       </section>
 
-      <aside class="sidebar">
-        <section class="panel">
-          <h2 id="panel-city-title">City</h2>
-          <div id="city-detail" class="detail-card"></div>
-        </section>
-        <section class="panel">
-          <h2 id="panel-commands-title">Commands</h2>
-          <div class="command-menu">
-            <label class="meta" for="city-select" id="command-city-label"></label>
-            <select id="city-select" class="city-select"></select>
-            <button type="button" id="develop-agri-btn">Develop Agriculture</button>
-            <button type="button" id="develop-commerce-btn">Develop Commerce</button>
-            <button type="button" id="end-turn-btn">End Turn</button>
-          </div>
-        </section>
-        <section class="panel">
-          <h2 id="panel-officer-title">Officer</h2>
-          <div id="officer-detail" class="detail-card"></div>
-        </section>
-        <section class="panel">
-          <h2 id="panel-cities-title">Your Cities</h2>
-          <div id="cities" class="city-list"></div>
-        </section>
-        <section class="panel">
-          <h2 id="panel-officers-title">Your Officers</h2>
-          <div id="officers" class="officer-list"></div>
-        </section>
+      <aside id="drawer" class="drawer">
+        <section id="city-details" class="card city-details"></section>
+
+        <div id="tabs" class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-domestic" data-tab="domestic" aria-controls="panel-domestic" data-i18n="tab.domestic"></button>
+          <button type="button" role="tab" id="tab-military" data-tab="military" aria-controls="panel-military" data-i18n="tab.military"></button>
+          <button type="button" role="tab" id="tab-personnel" data-tab="personnel" aria-controls="panel-personnel" data-i18n="tab.personnel"></button>
+          <button type="button" role="tab" id="tab-diplomacy" data-tab="diplomacy" aria-controls="panel-diplomacy" data-i18n="tab.diplomacy"></button>
+        </div>
+
+        <div id="panel-domestic" class="tab-panel" role="tabpanel" aria-labelledby="tab-domestic">
+          <button type="button" id="develop" class="primary wide" data-i18n="action.develop"></button>
+          <p id="develop-note" class="muted"></p>
+          <select id="city-select" hidden aria-hidden="true" tabindex="-1"></select>
+          <h3 class="section-title" data-i18n="city.yours"></h3>
+          <div id="cities" class="stack"></div>
+        </div>
+        <div id="panel-military" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-military" hidden></div>
+        <div id="panel-personnel" class="tab-panel" role="tabpanel" aria-labelledby="tab-personnel" hidden>
+          <div id="officers" class="stack"></div>
+        </div>
+        <div id="panel-diplomacy" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-diplomacy" hidden></div>
+
+        <div class="drawer-footer">
+          <button type="button" id="end-turn" class="dark wide" data-i18n="action.endTurn" aria-describedby="end-turn-note" disabled></button>
+          <p id="end-turn-note" class="muted" data-i18n="action.endTurnNote"></p>
+        </div>
       </aside>
-    </main>
+    </div>
 
-    <section class="log-panel">
-      <h2 id="panel-log-title">Chronicle</h2>
-      <div id="log"></div>
+    <section class="chronicle">
+      <button type="button" id="log-toggle" class="log-toggle" aria-controls="log"></button>
+      <div id="log" class="log" aria-live="polite"></div>
     </section>
-  </div>
+  </main>
 
-  <dialog id="help-dialog" class="help-dialog">
-    <h2 id="help-title">How to play</h2>
-    <p id="help-body"></p>
-    <button type="button" id="help-close">Close</button>
+  <dialog id="menu-dialog" class="menu-dialog">
+    <h2 data-i18n="menu.open"></h2>
+    <button type="button" id="menu-resume" class="primary" data-i18n="menu.resume"></button>
+    <button type="button" id="menu-save" data-i18n="menu.save" disabled></button>
+    <button type="button" id="menu-title" data-i18n="menu.toTitle"></button>
   </dialog>
 
   <script src="locales/fallback.js"></script>
-  <script src="js/i18n.js"></script>
-  <script src="js/graphics.js"></script>
-  <script src="js/map.js"></script>
+  <script src="i18n.js"></script>
+  <script src="map-data.js"></script>
+  <script src="graphics.js"></script>
+  <script src="map.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

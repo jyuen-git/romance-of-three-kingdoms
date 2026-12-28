@@ -8,7 +8,13 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - 5 warlords (Cao Cao, Liu Bei, Sun Quan, Yuan Shao, Liu Biao)
 - 10 officers per faction (50 total)
 - 20 major cities
-- Basic develop-city action
+- Ink-on-parchment interface with a Title/Setup screen and a game HUD
+- Interactive SVG map with pan and zoom, tiered city glyphs and roads
+- City details drawer with Domestic, Military, Personnel and Diplomacy tabs, officer cards and a collapsible Chronicle
+- English and Traditional Chinese (`en`, `zh-Hant`)
+- Develop City action: costs 100 gold, adds 5 agriculture (up to 100), grows population by 2% and advances the turn
+
+Only Liu Bei is playable for now. Military, Diplomacy, End Turn and saves are placeholders.
 
 ## Goals
 - Real map with basic graphics for cities, officers, and game menu
@@ -17,6 +23,30 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 
 ## How to run locally
 Open `index.html` in a browser, or serve the folder with any static server.
+
+## Files
+- `index.html` — page structure for the Title/Setup screen and the HUD
+- `styles.css` — design tokens and layout
+- `game.js` — world data, game rules and rendering
+- `map-data.js` — city positions, coastline, rivers and terrain
+- `map.js` — map drawing, city selection, pan and zoom
+- `graphics.js` — SVG city glyphs and officer portraits
+- `i18n.js` — language list and the `t(key, vars)` lookup
+- `locales/en.json`, `locales/zh-Hant.json` — translations, including every city, officer and faction name
+- `locales/fallback.js` — generated copy of the translations for opening `index.html` as a file
+- `tools/locales.js` — checks the locale files and regenerates `locales/fallback.js`
+
+## Editing translations
+Edit `locales/en.json` and `locales/zh-Hant.json` together, keeping the same keys in both, then run:
+
+```
+node tools/locales.js
+```
+
+To add a language, copy `locales/en.json` to `locales/<code>.json`, translate it, add the language to `LOCALES` in `i18n.js`, and run the same command. The game itself has no build step.
+
+## Contributing
+Make changes on a branch and open a pull request to `main`. Merging to `main` updates the live GitHub Pages site.
 
 ## For Grok Build
 See `AGENTS.md` for full project context, bot team roles, and workflow.
