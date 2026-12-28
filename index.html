@@ -4,44 +4,100 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Romance of the Three Kingdoms - Prototype</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 20px; background: #f4f1ea; color: #333; }
-    h1, h2 { color: #8b0000; }
-    .panel { background: white; border: 1px solid #ccc; padding: 15px; margin: 10px 0; border-radius: 8px; }
-    .city, .officer { margin: 5px 0; padding: 8px; background: #f9f9f9; border-left: 4px solid #8b0000; }
-    button { background: #8b0000; color: white; border: none; padding: 8px 16px; margin: 5px; cursor: pointer; border-radius: 4px; }
-    button:hover { background: #a00000; }
-    .status { font-weight: bold; }
-    #log { max-height: 150px; overflow-y: auto; background: #eee; padding: 10px; font-size: 0.9em; }
-  </style>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h1>Romance of the Three Kingdoms</h1>
-  <p><em>Prototype — 5 warlords, 50 officers, 20 cities</em></p>
+  <main id="title-screen" class="screen title-screen" hidden>
+    <h1 class="game-title" data-i18n="app.title"></h1>
+    <p id="title-other" class="title-other"></p>
+    <p class="muted" data-i18n="app.subtitle"></p>
 
-  <div class="panel">
-    <h2>Status</h2>
-    <div id="status" class="status">Loading...</div>
-    <div id="player-info"></div>
-  </div>
+    <div class="title-actions">
+      <button type="button" id="new-game" class="primary large" data-i18n="menu.newGame"></button>
+      <button type="button" id="continue" class="large" data-i18n="menu.continue" disabled></button>
+    </div>
 
-  <div class="panel">
-    <h2>Your Cities</h2>
-    <div id="cities"></div>
-    <button onclick="developCity()">Develop Selected City (+Agriculture)</button>
-    <select id="city-select"></select>
-  </div>
+    <h2 class="section-title" data-i18n="menu.factionSelect"></h2>
+    <div id="faction-list" class="faction-list"></div>
+    <p id="faction-note" class="warning" data-i18n="menu.onlyLiuBei" hidden></p>
 
-  <div class="panel">
-    <h2>Your Officers</h2>
-    <div id="officers"></div>
-  </div>
+    <div class="lang-toggle" role="group" data-i18n-label="app.language"></div>
+    <p class="muted" data-i18n="menu.saveNote"></p>
+  </main>
 
-  <div class="panel">
-    <h2>Action Log</h2>
-    <div id="log"></div>
-  </div>
+  <main id="game-screen" class="screen game-screen" hidden>
+    <header class="top-bar">
+      <div id="status" class="status"></div>
+      <div id="player-info" class="player-info"></div>
+      <div class="top-actions">
+        <div class="lang-toggle" role="group" data-i18n-label="app.language"></div>
+        <button type="button" id="menu-open" class="bar-btn" data-i18n="menu.open"></button>
+      </div>
+    </header>
 
+    <div class="game-body">
+      <section class="map-area">
+        <div class="map-controls">
+          <button type="button" id="zoom-in" class="icon-btn" data-i18n-label="map.zoomIn">+</button>
+          <button type="button" id="zoom-out" class="icon-btn" data-i18n-label="map.zoomOut">−</button>
+          <button type="button" id="zoom-reset" class="compact-btn" data-i18n="map.reset"></button>
+          <span class="muted map-hint" data-i18n="map.hint"></span>
+          <span id="zoom-level" class="muted num"></span>
+        </div>
+        <svg id="map" viewBox="0 0 1000 700" width="100%" preserveAspectRatio="xMidYMid meet" role="group"></svg>
+        <div id="legend" class="legend" role="group" data-i18n-label="map.legend"></div>
+      </section>
+
+      <aside id="drawer" class="drawer">
+        <section id="city-details" class="card city-details"></section>
+
+        <div id="tabs" class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-domestic" data-tab="domestic" aria-controls="panel-domestic" data-i18n="tab.domestic"></button>
+          <button type="button" role="tab" id="tab-military" data-tab="military" aria-controls="panel-military" data-i18n="tab.military"></button>
+          <button type="button" role="tab" id="tab-personnel" data-tab="personnel" aria-controls="panel-personnel" data-i18n="tab.personnel"></button>
+          <button type="button" role="tab" id="tab-diplomacy" data-tab="diplomacy" aria-controls="panel-diplomacy" data-i18n="tab.diplomacy"></button>
+        </div>
+
+        <div id="panel-domestic" class="tab-panel" role="tabpanel" aria-labelledby="tab-domestic">
+          <button type="button" id="develop" class="primary wide" data-i18n="action.develop"></button>
+          <p id="develop-note" class="muted"></p>
+          <select id="city-select" hidden aria-hidden="true" tabindex="-1"></select>
+          <h3 class="section-title" data-i18n="city.yours"></h3>
+          <div id="cities" class="stack"></div>
+        </div>
+        <div id="panel-military" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-military" hidden></div>
+        <div id="panel-personnel" class="tab-panel" role="tabpanel" aria-labelledby="tab-personnel" hidden>
+          <div id="officers" class="stack"></div>
+        </div>
+        <div id="panel-diplomacy" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-diplomacy" hidden></div>
+
+        <div class="drawer-footer">
+          <button type="button" id="end-turn" class="dark wide" data-i18n="action.endTurn" aria-describedby="end-turn-note" disabled></button>
+          <p id="end-turn-note" class="muted" data-i18n="action.endTurnNote"></p>
+        </div>
+      </aside>
+    </div>
+
+    <section class="chronicle">
+      <button type="button" id="log-toggle" class="log-toggle" aria-controls="log"></button>
+      <div id="log" class="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <dialog id="menu-dialog" class="menu-dialog">
+    <h2 data-i18n="menu.open"></h2>
+    <button type="button" id="menu-resume" class="primary" data-i18n="menu.resume"></button>
+    <button type="button" id="menu-save" data-i18n="menu.save" disabled></button>
+    <button type="button" id="menu-title" data-i18n="menu.toTitle"></button>
+  </dialog>
+
+  <script src="locales/fallback.js"></script>
+  <script src="i18n.js"></script>
+  <script src="map-data.js"></script>
+  <script src="map-art.js"></script>
+  <script src="graphics.js"></script>
+  <script src="map.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

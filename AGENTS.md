@@ -9,9 +9,11 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 **Repo:** https://github.com/jyuen-git/romance-of-three-kingdoms
 
 ## Current State
-- Basic prototype with 5 warlords, 50 officers, 20 major cities
-- Simple status panel + "Develop City" action
-- Pure HTML + CSS + JavaScript (no framework)
+- Prototype with 5 warlords, 50 officers, 20 major cities
+- Ink-on-parchment UI: Title/Setup screen, top bar, relief map with pan and zoom, right drawer with tabs, collapsible Chronicle
+- English and Traditional Chinese (`en`, `zh-Hant`); the Chinese title is 三國演義
+- One game action, Develop: 100 gold, +5 agriculture (cap 100), population ×1.02, turn +1; the year increases when the turn is a multiple of 4
+- Pure HTML + CSS + JavaScript (no framework, no build step)
 - Deployed via GitHub Pages from the `main` branch
 
 ## Current Requirements / Goals
@@ -23,7 +25,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 ## Bot Team (Grok Bots)
 These specialized agents exist in the Grok chat system and coordinate work:
 - **ROTK Designer** — map layout, visual style for cities/officers, game menu
-- **ROTK Developer** — implements features, map, graphics, i18n system; pushes to GitHub
+- **ROTK Developer** — implements features, map, graphics, i18n system; opens pull requests to `main`
 - **ROTK Localization** — owns English + Traditional Chinese strings (`en.json` / `zh-Hant.json`)
 - **ROTK Game Tester** — verifies the live site after updates
 
@@ -31,23 +33,47 @@ These specialized agents exist in the Grok chat system and coordinate work:
 1. Requirement comes in
 2. Designer produces spec
 3. Localization prepares strings if needed
-4. Developer implements and pushes to `main`
-5. Game Tester verifies the live GitHub Pages site
+4. Developer implements on a branch and opens a pull request to `main`
+5. The pull request is reviewed and merged into `main`
+6. Game Tester verifies the live GitHub Pages site
 
 ## Key Files
-- `index.html` — main page
-- `game.js` — game data and logic
+- `index.html` — Title/Setup screen and HUD markup
+- `styles.css` — design tokens (`:root`) and layout
+- `game.js` — world data, game actions and `render()`
+- `map-data.js` — city positions keyed by city id, coastline, rivers, mountain ranges and plains
+- `map-art.js` — generates the relief terrain and territory borders from `map-data.js`
+- `map.js` — SVG map layers, selection, pan and zoom
+- `graphics.js` — SVG city glyphs and officer portraits
+- `i18n.js` — `LOCALES` list and `t(key, vars)` with English fallback
+- `locales/en.json` and `locales/zh-Hant.json` — flat dictionaries with `domain.item` keys
+- `locales/fallback.js` — generated copy of the dictionaries for `file://` loading
+- `tools/locales.js` — checks key and placeholder parity and regenerates `locales/fallback.js`
 - `README.md` — basic overview
-- `locales/en.json` and `locales/zh-Hant.json` — translation files (placeholders)
+
+## Conventions
+- Game actions such as `develop(cityId)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM.
+- `render()` draws the UI from `gameState`, `cities`, `officers` and `ui`.
+- Every user-visible string lives in the locale files. Use named placeholders such as `{city}`.
+- After changing a locale file, run `node tools/locales.js` and commit the updated `locales/fallback.js`.
+- Keep Traditional Chinese text at 13 px or larger.
+- Take colors and fonts from the tokens in `styles.css`. Map colors use the `--map-*` tokens.
 
 ## Data Structures (current)
-- Officer: id, name, faction, leadership, force, intelligence, loyalty, location
-- City: id, name, owner, population, agriculture, commerce, gold, troops, neighbors
+- Faction: id, color, capital, ruler
+- Officer: id, faction, leadership, force, intelligence, loyalty, location
+- City: id, owner, population, agriculture, commerce, gold, troops, neighbors
+- Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`
+- Roads are the union of both directions of the neighbor lists
+- UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction }`
 - Player starts as Liu Bei
 
+## Open Questions
+- Whether to add Politics and Charm officer stats
+- Whether Develop should keep advancing the turn once End Turn becomes a real rule. End Turn is disabled until then.
+
 ## Next Suggested Steps
-- Design and implement a basic visual map
-- Add language switcher and load strings from JSON
 - Expand core loop (movement, simple battles)
+- Fill in the Military and Diplomacy tabs and add saves
 
 When working in Grok Build, prefer small, testable changes and keep the live site working.
