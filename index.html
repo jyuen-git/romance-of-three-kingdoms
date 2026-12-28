@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Romance of the Three Kingdoms - Prototype</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 20px; background: #f4f1ea; color: #333; }
+    h1, h2 { color: #8b0000; }
+    .panel { background: white; border: 1px solid #ccc; padding: 15px; margin: 10px 0; border-radius: 8px; }
+    .city, .officer { margin: 5px 0; padding: 8px; background: #f9f9f9; border-left: 4px solid #8b0000; }
+    button { background: #8b0000; color: white; border: none; padding: 8px 16px; margin: 5px; cursor: pointer; border-radius: 4px; }
+    button:hover { background: #a00000; }
+    .status { font-weight: bold; }
+    #log { max-height: 150px; overflow-y: auto; background: #eee; padding: 10px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <h1>Romance of the Three Kingdoms</h1>
+  <p><em>Prototype — 5 warlords, 50 officers, 20 cities</em></p>
+
+  <div class="panel">
+    <h2>Status</h2>
+    <div id="status" class="status">Loading...</div>
+    <div id="player-info"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Your Cities</h2>
+    <div id="cities"></div>
+    <button onclick="developCity()">Develop Selected City (+Agriculture)</button>
+    <select id="city-select"></select>
+  </div>
+
+  <div class="panel">
+    <h2>Your Officers</h2>
+    <div id="officers"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Action Log</h2>
+    <div id="log"></div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
