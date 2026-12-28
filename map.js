@@ -3,7 +3,7 @@
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 1.4;
-const HIT_RADIUS = 22;
+const HIT_RADIUS = 26;
 const DRAG_THRESHOLD = 5;
 
 let mapDrag = null;
@@ -120,13 +120,13 @@ function mapPoint(e) {
 function cityAt(e) {
   const pt = mapPoint(e);
   let best = null;
-  let bestDist = HIT_RADIUS;
+  let bestDist = Infinity;
   for (const c of cities) {
     const p = CITY_POSITIONS[c.id];
     const d = Math.hypot(p.x - pt.x, p.y - pt.y);
-    if (d <= bestDist) { best = c.id; bestDist = d; }
+    if (d <= Math.max(HIT_RADIUS, glyphWidth(cityTier(c))) && d < bestDist) { best = c.id; bestDist = d; }
   }
-  if (best && bestDist <= 12) return best;
+  if (best && bestDist <= glyphWidth(cityTier(getCity(best)))) return best;
   const target = document.elementFromPoint(e.clientX, e.clientY);
   const label = target && target.closest("[data-label]");
   return label ? label.dataset.label : best;
@@ -201,8 +201,10 @@ function renderMap() {
     roadPaths.map(r => `<path class="road-edge" d="${r.d}" fill="none"/>`).join("") +
     roadPaths.map(r => `<path class="road${r.mine ? " mine" : ""}" d="${r.d}" fill="none"/>`).join("");
 
-  // Draw the selected city last so it sits on top.
-  const ordered = cities.filter(c => c.id !== ui.selectedCityId).concat(getCity(ui.selectedCityId) || []);
+  // Draw from north to south, with the selected city last so it sits on top.
+  const ordered = cities.filter(c => c.id !== ui.selectedCityId)
+    .sort((a, b) => CITY_POSITIONS[a.id].y - CITY_POSITIONS[b.id].y)
+    .concat(getCity(ui.selectedCityId) || []);
 
   document.getElementById("layer-cities").innerHTML = ordered.map(c => {
     const p = CITY_POSITIONS[c.id];
@@ -210,23 +212,29 @@ function renderMap() {
     const color = factionColor(c.owner);
     const selected = c.id === ui.selectedCityId;
     return `<g class="map-city" data-city="${c.id}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${escapeHtml(cityName(c.id))}">
-      <circle cx="${p.x}" cy="${p.y}" r="${HIT_RADIUS}" fill="transparent"/>
+      <circle cx="${p.x}" cy="${p.y}" r="${Math.max(HIT_RADIUS, glyphWidth(tier))}" fill="transparent"/>
       ${selected ? `<circle class="selected-ring" cx="${p.x}" cy="${p.y}" r="${glyphWidth(tier) + 8}" fill="var(--map-select)" fill-opacity="0.25" stroke="var(--map-select)" stroke-width="2.5"/>` : ""}
       ${cityGlyph(p.x, p.y, tier, color)}
-      ${c.owner === playerFaction ? `<circle cx="${p.x + glyphWidth(tier) + 2}" cy="${p.y + 6}" r="3.5" fill="var(--map-mine)" stroke="var(--map-outline)" stroke-width="1.2"/>` : ""}
+      ${c.owner === playerFaction ? `<circle cx="${p.x + glyphWidth(tier) + 1}" cy="${p.y + glyphWidth(tier) * 0.45}" r="4.5" fill="var(--map-mine)" stroke="var(--map-outline)" stroke-width="1.2"/>` : ""}
     </g>`;
   }).join("");
 
   const size = labelSize();
-  // Push labels outward when small screens enlarge them.
-  const spread = Math.max(1, size / 15);
   const cityLabels = ordered.map(c => {
     const p = CITY_POSITIONS[c.id];
-    const classes = ["city-label"];
+    const tier = cityTier(c);
+    const w = glyphWidth(tier);
+    const fs = size * { major: 1.2, regional: 1.08, town: 1 }[tier];
+    const [x, y, anchor] = {
+      below: [p.x, p.y + w * 0.85 + fs, "middle"],
+      left: [p.x - w - 8, p.y + fs * 0.4, "end"],
+      right: [p.x + w + 8, p.y + fs * 0.4, "start"]
+    }[p.label];
+    const classes = ["city-label", tier];
     if (c.id === ui.selectedCityId) classes.push("selected");
     if (c.owner === playerFaction) classes.push("mine");
     return `<g class="${classes.join(" ")}" data-label="${c.id}">
-      <text x="${p.x + p.dx * spread}" y="${p.y + p.dy * spread}" text-anchor="${p.anchor}" font-size="${size}" stroke-width="${size * 0.28}">${escapeHtml(cityName(c.id))}</text>
+      <text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${fs}" stroke-width="${fs * 0.3}">${escapeHtml(cityName(c.id))}</text>
     </g>`;
   }).join("");
 

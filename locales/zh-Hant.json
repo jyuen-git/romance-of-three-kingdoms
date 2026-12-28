@@ -56,7 +56,7 @@
   "city.subtitle": "{other} · {tier}",
   "city.yours": "你的城池",
   "city.summary": "人口：{population}｜農業：{agriculture}｜商業：{commerce}｜兵力：{troops}",
-  "tier.capital": "都城",
+  "tier.major": "大城",
   "tier.regional": "郡城",
   "tier.town": "縣城",
   "officer.leadership": "統",
