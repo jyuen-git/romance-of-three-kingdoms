@@ -79,7 +79,6 @@ const ROTATIONS = [0.3, 1.1, 2.0, 2.7, 3.6].map(a => [Math.cos(a), Math.sin(a)])
 function buildTerrainImage() {
   const W = MAP_WIDTH, H = MAP_HEIGHT;
   const noise = makeNoise(190);
-  const grain = seededRandom(7);
   const mask = landMask();
 
   const step = 8;
@@ -98,12 +97,12 @@ function buildTerrainImage() {
       const bottom = coarse[c + cw] + (coarse[c + cw + 1] - coarse[c + cw]) * fx;
       const base = top + (bottom - top) * fy;
 
-      // Ridged noise gives the crumpled mountain texture.
+      // Broad, soft ridges keep the background calm.
       // Each octave is rotated and warped so no grid shows through.
       const wx = x + (noise(x / 60 + 11, y / 60) - 0.5) * 18;
       const wy = y + (noise(x / 60, y / 60 + 23) - 0.5) * 18;
-      let ridge = 0, amp = 0.55, f = 1 / 16, weight = 1;
-      for (let o = 0; o < 5; o++) {
+      let ridge = 0, amp = 0.6, f = 1 / 40, weight = 1;
+      for (let o = 0; o < 3; o++) {
         const [c, s] = ROTATIONS[o];
         const n = 1 - Math.abs(noise((wx * c - wy * s) * f + o * 17, (wx * s + wy * c) * f + o * 31) * 2 - 1);
         const r = n * weight;
@@ -112,7 +111,7 @@ function buildTerrainImage() {
         amp *= 0.5; f *= 2.03;
       }
       const swell = noise((x * 0.8 - y * 0.6) / 90 + 50, (x * 0.6 + y * 0.8) / 90 + 50);
-      height[i] = base * (0.15 + ridge * 1.5) + swell * 0.06 + noise((x + y) / 4, (x - y) / 4) * 0.03;
+      height[i] = base * (0.5 + ridge * 0.8) + swell * 0.06;
 
       // Roughen the coastline a little.
       const ox = Math.round((noise(x / 14 + 90, y / 14) - 0.5) * 10);
@@ -134,7 +133,7 @@ function buildTerrainImage() {
 
   const deep = cssColor("--map-sea-deep"), shallow = cssColor("--map-sea-shallow");
   const plain = cssColor("--map-plain"), forest = cssColor("--map-forest");
-  const valley = cssColor("--map-valley"), highland = cssColor("--map-highland");
+  const valley = cssColor("--map-valley"), highland = cssColor("--map-highland"), ridgeLight = cssColor("--map-ridge");
 
   const canvas = makeCanvas();
   const ctx = canvas.getContext("2d");
@@ -145,26 +144,20 @@ function buildTerrainImage() {
       const i = y * W + x;
       let col;
       if (!land[i]) {
-        const ripple = noise(x / 18 + 200, y / 8 + 200);
-        col = mix(shallow, deep, shore[i] / 26 + (ripple - 0.5) * 0.5);
-        const g = (grain() - 0.5) * 14;
-        col = [col[0] + g, col[1] + g, col[2] + g];
+        col = mix(shallow, deep, shore[i] / 30);
       } else {
         const h = height[i];
-        const l = height[y * W + Math.max(0, x - 1)], r = height[y * W + Math.min(W - 1, x + 1)];
-        const u = height[Math.max(0, y - 1) * W + x], d = height[Math.min(H - 1, y + 1) * W + x];
-        const light = (l - r + u - d) * 7;
-        col = mix(plain, forest, (h - 0.1) * 2.4);
+        const l = height[y * W + Math.max(0, x - 3)], r = height[y * W + Math.min(W - 1, x + 3)];
+        const u = height[Math.max(0, y - 3) * W + x], d = height[Math.min(H - 1, y + 3) * W + x];
+        const light = (l - r + u - d) * 4;
+        col = mix(plain, forest, (h - 0.1) * 1.8);
         const dry = Math.max(0, (260 - y) / 260) * Math.max(0, (520 - x) / 520);
-        col = mix(col, highland, Math.max(0, h - 0.75) * 1.6 + dry * 0.9);
-        col = light < 0 ? mix(col, valley, -light * 1.5) : mix(col, [150, 180, 105], light * 0.8);
-        const g = (grain() - 0.5) * 18 + (noise((x * 0.6 + y * 0.8) / 25 + 300, (y * 0.6 - x * 0.8) / 25) - 0.5) * 16;
-        col = [col[0] + g, col[1] + g, col[2] + g * 0.6];
+        col = mix(col, highland, Math.max(0, h - 0.7) * 1.2 + dry * 0.8);
+        col = light < 0 ? mix(col, valley, Math.min(0.6, -light)) : mix(col, ridgeLight, Math.min(0.5, light));
       }
-      // Posterize slightly for a 90s palette feel.
-      out[i * 4] = Math.round(col[0] / 8) * 8;
-      out[i * 4 + 1] = Math.round(col[1] / 8) * 8;
-      out[i * 4 + 2] = Math.round(col[2] / 8) * 8;
+      out[i * 4] = col[0];
+      out[i * 4 + 1] = col[1];
+      out[i * 4 + 2] = col[2];
       out[i * 4 + 3] = 255;
     }
   }

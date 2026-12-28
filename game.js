@@ -11,26 +11,26 @@ const factions = {
 };
 
 const cities = [
-  { id: "luoyang", owner: "cao", population: 80000, agriculture: 50, commerce: 60, gold: 2000, troops: 15000, neighbors: ["xuchang", "changan"] },
-  { id: "changan", owner: "cao", population: 70000, agriculture: 45, commerce: 55, gold: 1800, troops: 12000, neighbors: ["luoyang", "tianshui"] },
-  { id: "xuchang", owner: "cao", population: 60000, agriculture: 55, commerce: 50, gold: 2500, troops: 18000, neighbors: ["luoyang", "nanyang"] },
-  { id: "ye", owner: "yuan", population: 75000, agriculture: 60, commerce: 45, gold: 2200, troops: 20000, neighbors: ["beiping", "xuchang"] },
-  { id: "xiangyang", owner: "biao", population: 55000, agriculture: 50, commerce: 40, gold: 1500, troops: 10000, neighbors: ["xinye", "jiangling"] },
-  { id: "chengdu", owner: "liu", population: 65000, agriculture: 70, commerce: 35, gold: 1200, troops: 8000, neighbors: ["hanzhong", "jiangzhou"] },
-  { id: "jianye", owner: "sun", population: 50000, agriculture: 40, commerce: 70, gold: 1800, troops: 14000, neighbors: ["hefei", "jiangling"] },
-  { id: "xiapi", owner: "cao", population: 45000, agriculture: 40, commerce: 50, gold: 1000, troops: 8000, neighbors: ["xuchang", "jianye"] },
-  { id: "hanzhong", owner: null, population: 30000, agriculture: 35, commerce: 25, gold: 600, troops: 4000, neighbors: ["chengdu", "changan"] },
-  { id: "jiangling", owner: "biao", population: 48000, agriculture: 45, commerce: 40, gold: 1100, troops: 9000, neighbors: ["xiangyang", "jianye"] },
-  { id: "xinye", owner: "liu", population: 35000, agriculture: 40, commerce: 30, gold: 800, troops: 6000, neighbors: ["xiangyang", "nanyang"] },
-  { id: "beiping", owner: "yuan", population: 40000, agriculture: 35, commerce: 40, gold: 900, troops: 7000, neighbors: ["ye"] },
-  { id: "tianshui", owner: null, population: 28000, agriculture: 30, commerce: 20, gold: 500, troops: 3000, neighbors: ["changan"] },
-  { id: "hefei", owner: "sun", population: 38000, agriculture: 40, commerce: 45, gold: 1000, troops: 7000, neighbors: ["jianye", "shouchun"] },
-  { id: "changsha", owner: "biao", population: 42000, agriculture: 50, commerce: 35, gold: 900, troops: 6000, neighbors: ["jiangling"] },
-  { id: "nanyang", owner: "cao", population: 50000, agriculture: 45, commerce: 40, gold: 1200, troops: 10000, neighbors: ["xuchang", "xinye"] },
-  { id: "shouchun", owner: "sun", population: 36000, agriculture: 35, commerce: 40, gold: 800, troops: 5000, neighbors: ["hefei"] },
-  { id: "wuwei", owner: null, population: 22000, agriculture: 25, commerce: 15, gold: 400, troops: 2000, neighbors: ["tianshui"] },
-  { id: "jianning", owner: null, population: 25000, agriculture: 30, commerce: 20, gold: 450, troops: 2500, neighbors: ["chengdu"] },
-  { id: "jiangzhou", owner: "liu", population: 32000, agriculture: 40, commerce: 25, gold: 700, troops: 4500, neighbors: ["chengdu"] }
+  { id: "luoyang", owner: "cao", population: 80000, importance: 3, agriculture: 50, commerce: 60, gold: 2000, troops: 15000, neighbors: ["xuchang", "changan"] },
+  { id: "changan", owner: "cao", population: 70000, importance: 3, agriculture: 45, commerce: 55, gold: 1800, troops: 12000, neighbors: ["luoyang", "tianshui"] },
+  { id: "xuchang", owner: "cao", population: 60000, importance: 3, agriculture: 55, commerce: 50, gold: 2500, troops: 18000, neighbors: ["luoyang", "nanyang"] },
+  { id: "ye", owner: "yuan", population: 75000, importance: 3, agriculture: 60, commerce: 45, gold: 2200, troops: 20000, neighbors: ["beiping", "xuchang"] },
+  { id: "xiangyang", owner: "biao", population: 55000, importance: 2, agriculture: 50, commerce: 40, gold: 1500, troops: 10000, neighbors: ["xinye", "jiangling"] },
+  { id: "chengdu", owner: "liu", population: 65000, importance: 3, agriculture: 70, commerce: 35, gold: 1200, troops: 8000, neighbors: ["hanzhong", "jiangzhou"] },
+  { id: "jianye", owner: "sun", population: 50000, importance: 3, agriculture: 40, commerce: 70, gold: 1800, troops: 14000, neighbors: ["hefei", "jiangling"] },
+  { id: "xiapi", owner: "cao", population: 45000, importance: 2, agriculture: 40, commerce: 50, gold: 1000, troops: 8000, neighbors: ["xuchang", "jianye"] },
+  { id: "hanzhong", owner: null, population: 30000, importance: 2, agriculture: 35, commerce: 25, gold: 600, troops: 4000, neighbors: ["chengdu", "changan"] },
+  { id: "jiangling", owner: "biao", population: 48000, importance: 2, agriculture: 45, commerce: 40, gold: 1100, troops: 9000, neighbors: ["xiangyang", "jianye"] },
+  { id: "xinye", owner: "liu", population: 35000, importance: 1, agriculture: 40, commerce: 30, gold: 800, troops: 6000, neighbors: ["xiangyang", "nanyang"] },
+  { id: "beiping", owner: "yuan", population: 40000, importance: 1, agriculture: 35, commerce: 40, gold: 900, troops: 7000, neighbors: ["ye"] },
+  { id: "tianshui", owner: null, population: 28000, importance: 1, agriculture: 30, commerce: 20, gold: 500, troops: 3000, neighbors: ["changan"] },
+  { id: "hefei", owner: "sun", population: 38000, importance: 2, agriculture: 40, commerce: 45, gold: 1000, troops: 7000, neighbors: ["jianye", "shouchun"] },
+  { id: "changsha", owner: "biao", population: 42000, importance: 2, agriculture: 50, commerce: 35, gold: 900, troops: 6000, neighbors: ["jiangling"] },
+  { id: "nanyang", owner: "cao", population: 50000, importance: 2, agriculture: 45, commerce: 40, gold: 1200, troops: 10000, neighbors: ["xuchang", "xinye"] },
+  { id: "shouchun", owner: "sun", population: 36000, importance: 2, agriculture: 35, commerce: 40, gold: 800, troops: 5000, neighbors: ["hefei"] },
+  { id: "wuwei", owner: null, population: 22000, importance: 1, agriculture: 25, commerce: 15, gold: 400, troops: 2000, neighbors: ["tianshui"] },
+  { id: "jianning", owner: null, population: 25000, importance: 1, agriculture: 30, commerce: 20, gold: 450, troops: 2500, neighbors: ["chengdu"] },
+  { id: "jiangzhou", owner: "liu", population: 32000, importance: 1, agriculture: 40, commerce: 25, gold: 700, troops: 4500, neighbors: ["chengdu"] }
 ];
 
 // 10 officers per faction (50 total)
@@ -153,9 +153,11 @@ function roadsOf(id) {
   return roads.filter(([a, b]) => a === id || b === id).map(([a, b]) => (a === id ? b : a));
 }
 
+// Tier score: one point per 10,000 people plus two per level of historical importance (1–3).
 function cityTier(city) {
-  if (Object.values(factions).some(f => f.capital === city.id)) return "capital";
-  return city.population >= 45000 ? "regional" : "town";
+  const score = city.population / 10000 + city.importance * 2;
+  if (score >= 11) return "major";
+  return score >= 7 ? "regional" : "town";
 }
 
 function officerRole(officer) {
@@ -293,7 +295,7 @@ function renderDrawer() {
     <div class="eyebrow">${h(t("city.details"))}</div>
     <div class="city-head">
       <div class="city-icon">
-        <svg viewBox="-24 -34 48 52" width="52" height="56" aria-hidden="true">${cityGlyph(2, 2, tier, color, 1.2)}</svg>
+        <svg viewBox="-32 -46 64 70" width="56" height="61" aria-hidden="true">${cityGlyph(0, 0, tier, color, 24 / glyphWidth(tier))}</svg>
         ${troopBadge(city.troops)}
       </div>
       <div>

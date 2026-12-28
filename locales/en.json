@@ -56,7 +56,7 @@
   "city.subtitle": "{other} · {tier}",
   "city.yours": "Your Cities",
   "city.summary": "Pop: {population} | Agri: {agriculture} | Commerce: {commerce} | Troops: {troops}",
-  "tier.capital": "Capital",
+  "tier.major": "Major City",
   "tier.regional": "Regional City",
   "tier.town": "Town",
   "officer.leadership": "LDR",

@@ -62,7 +62,7 @@ These specialized agents exist in the Grok chat system and coordinate work:
 ## Data Structures (current)
 - Faction: id, color, capital, ruler
 - Officer: id, faction, leadership, force, intelligence, loyalty, location
-- City: id, owner, population, agriculture, commerce, gold, troops, neighbors
+- City: id, owner, population, importance (1–3, historical), agriculture, commerce, gold, troops, neighbors
 - Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`
 - Roads are the union of both directions of the neighbor lists
 - UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction }`

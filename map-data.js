@@ -4,28 +4,29 @@
 const MAP_WIDTH = 1000;
 const MAP_HEIGHT = 700;
 
-// City positions and label offsets, keyed by city id.
+// City positions and label sides, keyed by city id.
+// Crowded neighbors are spread slightly from their projected positions so markers do not overlap.
 const CITY_POSITIONS = {
-  luoyang:   { x: 547, y: 286, dx: 0, dy: 27, anchor: "middle" },
-  changan:   { x: 409, y: 295, dx: 0, dy: 27, anchor: "middle" },
-  xuchang:   { x: 601, y: 305, dx: 18, dy: 6, anchor: "start" },
-  ye:        { x: 632, y: 229, dx: 0, dy: 27, anchor: "middle" },
-  xiangyang: { x: 535, y: 373, dx: -18, dy: 12, anchor: "end" },
-  chengdu:   { x: 219, y: 418, dx: 0, dy: 27, anchor: "middle" },
-  jianye:    { x: 794, y: 371, dx: 0, dy: 27, anchor: "middle" },
-  xiapi:     { x: 762, y: 296, dx: 0, dy: 27, anchor: "middle" },
-  hanzhong:  { x: 334, y: 338, dx: 0, dy: 27, anchor: "middle" },
-  jiangling: { x: 537, y: 428, dx: 0, dy: 27, anchor: "middle" },
-  xinye:     { x: 543, y: 356, dx: -20, dy: 4, anchor: "end" },
-  beiping:   { x: 701, y: 110, dx: 0, dy: 27, anchor: "middle" },
-  tianshui:  { x: 284, y: 287, dx: 0, dy: 27, anchor: "middle" },
-  hefei:     { x: 735, y: 378, dx: -16, dy: 18, anchor: "end" },
-  changsha:  { x: 566, y: 499, dx: 0, dy: 27, anchor: "middle" },
-  nanyang:   { x: 550, y: 340, dx: 18, dy: 2, anchor: "start" },
-  shouchun:  { x: 716, y: 354, dx: -16, dy: -4, anchor: "end" },
-  wuwei:     { x: 163, y: 176, dx: 0, dy: 27, anchor: "middle" },
-  jianning:  { x: 209, y: 590, dx: 0, dy: 27, anchor: "middle" },
-  jiangzhou: { x: 316, y: 455, dx: 0, dy: 27, anchor: "middle" }
+  luoyang:   { x: 500, y: 245, label: "below" },
+  changan:   { x: 385, y: 270, label: "below" },
+  xuchang:   { x: 600, y: 275, label: "below" },
+  ye:        { x: 610, y: 175, label: "right" },
+  xiangyang: { x: 545, y: 420, label: "right" },
+  chengdu:   { x: 205, y: 425, label: "below" },
+  jianye:    { x: 825, y: 365, label: "below" },
+  xiapi:     { x: 760, y: 240, label: "below" },
+  hanzhong:  { x: 320, y: 335, label: "below" },
+  jiangling: { x: 500, y: 500, label: "below" },
+  xinye:     { x: 455, y: 395, label: "left" },
+  beiping:   { x: 701, y: 110, label: "below" },
+  tianshui:  { x: 265, y: 260, label: "below" },
+  hefei:     { x: 745, y: 425, label: "below" },
+  changsha:  { x: 580, y: 575, label: "below" },
+  nanyang:   { x: 520, y: 345, label: "left" },
+  shouchun:  { x: 680, y: 355, label: "below" },
+  wuwei:     { x: 163, y: 176, label: "below" },
+  jianning:  { x: 209, y: 590, label: "below" },
+  jiangzhou: { x: 330, y: 480, label: "below" }
 };
 
 const LAND_PATH = "M834,40 L881,80 L904,120 L889,147 L928,130 L900,150 L842,130 L764,133 L752,153 L799,170 L748,163 L803,200 L869,173 L943,193 L877,237 L850,243 L811,273 L854,297 L877,333 L916,380 L904,400 L881,420 L916,443 L904,493 L865,510 L826,553 L826,590 L768,627 L725,653 L666,683 L615,697 L640,700 L0,700 L0,0 L834,0 Z M900,597 L920,607 L916,640 L881,680 L869,707 L846,673 L850,633 Z";
@@ -58,13 +59,13 @@ const PLAINS = [
 ];
 
 const LAKES = [
-  { cx: 600, cy: 462, rx: 16, ry: 11 },
-  { cx: 697, cy: 470, rx: 18, ry: 22 }
+  { cx: 575, cy: 500, rx: 16, ry: 11 },
+  { cx: 680, cy: 490, rx: 18, ry: 22 }
 ];
 
 const RIVERS = [
-  { d: "M68,247 L185,240 L209,237 L240,193 L306,157 L326,100 L392,73 L470,87 L502,127 L470,207 L467,253 L463,287 L510,280 L592,277 L646,263 L705,233 L764,193 L811,180", width: 4 },
-  { d: "M72,523 L60,543 L130,553 L162,553 L201,507 L240,480 L271,477 L316,455 L349,450 L388,413 L431,407 L467,407 L502,417 L537,430 L576,447 L619,420 L646,433 L685,450 L732,417 L779,393 L794,371 L838,367 L881,383 L916,393", width: 5 },
-  { d: "M302,337 L334,338 L392,347 L443,350 L490,357 L535,373 L568,400 L607,417 L619,420", width: 2.5 },
-  { d: "M580,360 L627,360 L685,353 L744,337 L795,330", width: 2.5 }
+  { d: "M68,247 L185,240 L209,237 L240,193 L306,157 L326,100 L392,73 L470,87 L502,127 L470,207 L467,253 L463,287 L510,280 L592,277 L646,263 L705,233 L764,193 L811,180", width: 5.5 },
+  { d: "M72,523 L60,543 L130,553 L162,553 L201,507 L240,480 L271,477 L316,455 L349,450 L388,413 L431,407 L467,407 L502,417 L537,430 L576,447 L619,420 L646,433 L685,450 L732,417 L779,393 L794,371 L838,367 L881,383 L916,393", width: 6 },
+  { d: "M290,335 L320,335 L380,350 L430,365 L490,395 L545,420 L585,425 L619,420", width: 3 },
+  { d: "M580,360 L627,360 L685,353 L744,337 L795,330", width: 3 }
 ];
