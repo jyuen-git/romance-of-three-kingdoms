@@ -117,6 +117,7 @@ function mapPoint(e) {
 }
 
 // Hit areas overlap in crowded regions, so the nearest city wins.
+// A city's hit area takes priority over a neighbor's label; labels count only outside every hit area.
 function cityAt(e) {
   const pt = mapPoint(e);
   let best = null;
@@ -126,10 +127,10 @@ function cityAt(e) {
     const d = Math.hypot(p.x - pt.x, p.y - pt.y);
     if (d <= Math.max(HIT_RADIUS, glyphWidth(cityTier(c))) && d < bestDist) { best = c.id; bestDist = d; }
   }
-  if (best && bestDist <= glyphWidth(cityTier(getCity(best)))) return best;
+  if (best) return best;
   const target = document.elementFromPoint(e.clientX, e.clientY);
   const label = target && target.closest("[data-label]");
-  return label ? label.dataset.label : best;
+  return label ? label.dataset.label : null;
 }
 
 function onMapPointerDown(e) {
@@ -243,7 +244,7 @@ function renderMap() {
 
   renderOverlay();
 
-  document.getElementById("legend").innerHTML = ["liu", "cao", "sun", "yuan", "biao", null].map(f =>
+  document.getElementById("legend").innerHTML = [...FACTION_ORDER, null].map(f =>
     `<span class="legend-item"><span class="swatch" style="background:${factionColor(f)}"></span>${escapeHtml(factionName(f))}</span>`
   ).join("");
 }

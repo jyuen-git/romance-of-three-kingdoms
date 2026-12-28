@@ -9,10 +9,10 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 **Repo:** https://github.com/jyuen-git/romance-of-three-kingdoms
 
 ## Current State
-- Prototype with 5 warlords, 50 officers, 20 major cities
+- Prototype starting in autumn 201 with 8 warlords, 71 officers (including 5 free officers) and 20 cities
 - Ink-on-parchment UI: Title/Setup screen, top bar, relief map with pan and zoom, right drawer with tabs, collapsible Chronicle
 - English and Traditional Chinese (`en`, `zh-Hant`); the Chinese title is 三國演義
-- One game action, Develop: 100 gold, +5 agriculture (cap 100), population ×1.02, turn +1; the year increases when the turn is a multiple of 4
+- One game action, Develop: 100 gold, +5 agriculture (cap 100), population ×1.02, turn +1; each turn is one season and the year increases when spring begins
 - Pure HTML + CSS + JavaScript (no framework, no build step)
 - Deployed via GitHub Pages from the `main` branch
 
@@ -65,12 +65,12 @@ These specialized agents exist in the Grok chat system and coordinate work:
 
 ## Data Structures (current)
 - Faction: id, color, capital, ruler
-- Officer: id, faction, leadership, force, intelligence, loyalty, location
-- City: id, owner, population, importance (1–3, historical), agriculture, commerce, gold, troops, neighbors
-- Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`
+- Officer: id, faction (null for a free officer), leadership, force, intelligence, loyalty, location, and an optional `appears` year before which the officer is hidden
+- City: id, owner, population, importance (1–3, historical), agriculture, commerce, gold, troops, neighbors, and an optional `periodName` flag that shows the `period.<id>` name in the city details
+- Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`. City ids stay stable when a display name changes; `beiping` is shown as Ji 薊
 - Roads are the union of both directions of the neighbor lists
 - UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction }`
-- Player starts as Liu Bei
+- Player starts as Liu Bei at Xinye in autumn 201
 
 ## Open Questions
 - Whether to add Politics and Charm officer stats
