@@ -161,11 +161,12 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
   touch-action: none; user-select: none; -webkit-user-select: none;
   cursor: grab;
 }
-#map.page-scroll { touch-action: pan-y; cursor: pointer; }
 #map.over-city { cursor: pointer; }
 #map.dragging { cursor: grabbing; }
 .city-label[visibility="hidden"] { pointer-events: none; }
-.city-quick { display: none; }
+.map-frame { min-width: 0; }
+.city-quick, .chronicle-latest, .game-nav, .sheet-header, .sheet-backdrop,
+.city-details-open, .city-rail, .menu-extra, .develop-sub { display: none; }
 #layer-sea, #layer-terrain, #layer-borders, #layer-rivers, #layer-roads, #layer-overlay { pointer-events: none; }
 .banner { filter: brightness(1.25) saturate(1.2); }
 #layer-borders { opacity: 0.6; }
@@ -267,15 +268,20 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .menu-dialog[open] { display: grid; gap: var(--sp-3); }
 .menu-dialog::backdrop { background: rgba(31, 27, 22, 0.45); }
 
-@media (min-width: 1001px) {
+@media (min-width: 1001px) and (pointer: fine),
+       (min-width: 1001px) and (pointer: none),
+       (min-width: 1501px) {
   .game-screen { display: flex; flex-direction: column; height: calc(100dvh - 24px); min-height: 0; }
   .game-body { flex: 1; min-height: 0; }
   .map-area { display: flex; flex-direction: column; min-height: 0; container-type: size; }
+  .map-frame { display: flex; justify-content: center; min-height: 0; }
   #map { width: min(100cqw, (100cqh - 96px) * 10 / 7); margin: 0 auto; }
   .drawer { overflow-y: auto; }
 }
 
-@media (min-width: 1001px) and (max-height: 740px) {
+@media (min-width: 1001px) and (max-height: 740px) and (pointer: fine),
+       (min-width: 1001px) and (max-height: 740px) and (pointer: none),
+       (min-width: 1501px) and (max-height: 740px) {
   .game-screen { height: auto; min-height: calc(100dvh - 24px); }
   .drawer { overflow: visible; }
   .drawer-footer { position: static; margin-top: var(--sp-2); }
@@ -286,92 +292,418 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .chronicle { position: sticky; bottom: 0; }
 }
 
-@media (max-width: 1000px) {
-  .game-body { grid-template-columns: minmax(0, 1fr); }
-  .map-area { padding: var(--sp-2); }
-  #map {
-    width: min(100%, calc(min(52dvh, 420px) * 10 / 7));
-    margin: 0 auto;
-  }
-  .city-quick {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
-    margin-top: var(--sp-2); padding: var(--sp-2);
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md);
-  }
-  .city-quick-text { display: grid; min-width: 0; }
-  .city-quick-text strong { font-family: var(--font-serif); font-size: 17px; }
-  .city-quick .primary { min-width: 0; flex: 1 1 160px; white-space: normal; }
-  .drawer { border-left: 0; border-top: 1px solid var(--line); }
-  .drawer-footer { position: static; }
-  .map-hint { flex: 1 1 100%; }
-  button, .lang-btn, .bar-btn, .tabs button, .icon-btn, .compact-btn { min-height: 44px; }
-  button.icon-btn { min-width: 44px; min-height: 44px; }
-}
-
-@media (max-width: 520px) {
-  body {
-    padding: max(var(--sp-1), env(safe-area-inset-top)) max(var(--sp-1), env(safe-area-inset-right)) max(var(--sp-1), env(safe-area-inset-bottom)) max(var(--sp-1), env(safe-area-inset-left));
-  }
-  .title-screen { padding: var(--sp-4) var(--sp-3); gap: var(--sp-3); min-height: calc(100dvh - 8px); }
-  .game-title { font-size: clamp(28px, 8vw, 36px); }
-  .title-actions, .faction-list { width: 100%; }
-  .faction-btn { min-width: min(150px, calc(50% - var(--sp-3))); flex: 1 1 140px; }
-  .top-bar { gap: var(--sp-2); padding: var(--sp-2); }
-  .status { gap: var(--sp-1) var(--sp-3); }
-  .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tabs button { min-width: 0; white-space: normal; }
-  .top-actions { margin-left: 0; width: 100%; justify-content: flex-end; }
-  .city-quick { flex-wrap: wrap; }
-  .city-quick .primary { width: 100%; flex-basis: 100%; }
-  .stat-row dd { overflow-wrap: anywhere; }
-  .officer-card { padding: var(--sp-2); }
-  .menu-dialog { width: calc(100vw - 24px); min-width: 0; }
-}
-
 @media (pointer: coarse) {
   button, .lang-btn, .bar-btn, .tabs button, .icon-btn, .compact-btn, .city, .officer-row { min-height: 44px; }
   button.icon-btn { min-width: 44px; min-height: 44px; }
 }
 
-/* Short landscape, such as 844×390: keep the title actions and the whole map in the first view. */
-@media (max-width: 1000px) and (max-height: 500px) {
+/* One-screen layout: phones, tablets, and mouse windows 1000 px wide or less. */
+@media (max-width: 1000px),
+       (pointer: coarse) and (max-width: 1500px) {
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
   body {
-    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+    height: 100vh;
+    height: 100dvh;
   }
-  .title-screen {
-    min-height: calc(100dvh - 8px);
-    justify-content: center;
-    gap: 4px;
-    padding: 6px 12px;
+  .screen {
+    height: 100%;
+    max-width: none;
+    min-height: 0;
   }
-  .game-title { font-size: clamp(22px, 5.4vh, 28px); }
-  .title-other { font-size: 16px; margin-top: 0; }
-  .title-actions, .faction-list { gap: 6px; width: 100%; }
-  button.large { min-width: 140px; min-height: 44px; padding: 6px 14px; }
-  .section-title { font-size: 16px; margin-top: 0; }
-  .faction-btn {
-    min-width: 0;
-    flex: 1 1 calc(25% - 8px);
-    max-width: 180px;
+  button, .lang-btn, .bar-btn, .tabs button, .icon-btn, .compact-btn, .city, .officer-row,
+  .city-details-open, .game-nav button, .chronicle-latest, .sheet-close {
     min-height: 44px;
-    padding: 4px 6px;
   }
-  .faction-name { font-size: 15px; }
-  .faction-capital { font-size: var(--fs-min); }
-  .title-screen .lang-btn { min-height: 44px; }
+  button.icon-btn, .sheet-close { min-width: 44px; min-height: 44px; }
 
+  /* Title — upright */
+  .title-screen {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    justify-content: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+    overflow: hidden;
+  }
+  .title-screen .lang-toggle { order: -1; align-self: flex-end; min-height: 46px; }
+  .title-screen .lang-btn { min-height: 44px; }
+  .game-title { order: 1; font-size: 28px; }
+  .title-other { order: 2; font-size: 18px; margin-top: 0; }
+  .title-subtitle { order: 3; }
+  .title-screen .section-title { order: 4; font-size: 16px; margin-top: 0; }
+  .faction-list { order: 5; }
+  .title-actions { order: 6; }
+  #faction-note, .title-save-note { order: 7; }
+  .title-actions, .faction-list { width: 100%; max-width: 560px; }
+  .faction-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-2);
+  }
+  .faction-btn { min-width: 0; min-height: 52px; padding: 4px 8px; }
+  .faction-name { font-size: 16px; }
+  .title-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-2);
+  }
+  .title-actions .large { min-width: 0; width: 100%; min-height: 48px; padding: 6px 10px; }
+  .title-save-note, #faction-note { min-height: 1.4em; }
+
+  /* Game — upright stack */
+  .game-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
   .top-bar {
+    flex: none;
     flex-wrap: nowrap;
-    gap: 4px 12px;
-    padding: 4px 8px;
+    gap: var(--sp-2);
+    min-height: 48px;
+    padding: 2px 8px;
   }
-  .status { flex-wrap: nowrap; gap: 2px 10px; }
+  .status { flex-wrap: nowrap; gap: 2px 10px; min-width: 0; }
   .status-year { font-size: 15px; }
-  .top-actions { margin-left: auto; width: auto; }
-  .map-area { padding: 6px 8px; }
-  .map-controls { margin-bottom: 4px; gap: 6px; }
-  .map-hint { flex: 1 1 auto; }
-  #map {
-    width: min(100%, calc(min(48dvh, 220px) * 10 / 7));
+  .status-food, .top-bar .player-info, .top-actions .lang-toggle { display: none; }
+  .top-actions { margin-left: auto; }
+  .bar-btn { min-width: 64px; min-height: 44px; }
+  .game-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .map-area {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    display: flex;
   }
+  .map-frame { flex: 1; min-height: 0; min-width: 0; height: 100%; }
+  #map {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+    touch-action: none;
+  }
+  .map-controls {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 2;
+    margin: 0;
+    gap: 6px;
+  }
+  .map-hint, #zoom-level, #legend, .chronicle, #tabs { display: none !important; }
+  .map-controls .icon-btn, .map-controls #zoom-reset {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  #zoom-reset { min-width: 44px; }
+  .chronicle-latest {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 10px 6px 12px;
+    text-align: left;
+    white-space: normal;
+    font-size: var(--fs-min);
+    font-weight: 400;
+    background: var(--panel);
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-left: 4px solid var(--vermilion);
+    border-radius: 0;
+  }
+  .city-quick {
+    display: grid;
+    justify-content: stretch;
+    gap: var(--sp-2);
+    flex: none;
+    margin: 0;
+    padding: 8px;
+    background: var(--panel);
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .city-quick-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    align-items: center;
+  }
+  .city-quick-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+  .city-quick-text strong { font-family: var(--font-serif); font-size: 17px; }
+  .city-quick-holder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .city-details-open { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 4px 10px; }
+  #city-quick-stats { display: block; grid-column: 1 / -1; font-size: var(--fs-min); }
+  .city-quick .primary, .city-rail .primary, #develop-rail {
+    display: grid;
+    justify-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    white-space: normal;
+    line-height: 1.25;
+    padding: 6px 10px;
+  }
+  .develop-sub { display: block; font-size: var(--fs-min); font-weight: 400; opacity: 0.95; }
+  .game-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    flex: none;
+    padding: 4px;
+    background: var(--parchment-deep);
+    border-top: 1px solid var(--line);
+  }
+  .game-nav button {
+    min-width: 0;
+    min-height: 48px;
+    padding: 4px 2px;
+    font-size: 13px;
+    white-space: normal;
+  }
+  #menu-open-nav { display: none; }
+  .city-rail { display: none; }
+  .sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 4px 0 8px;
+    background: var(--parchment-deep);
+  }
+  .sheet-header h2 { font-size: 20px; }
+  .sheet-close { flex: none; font-size: 22px; line-height: 1; }
+  .drawer {
+    display: none;
+    position: fixed;
+    z-index: 20;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(640px, 100%);
+    max-height: 75vh;
+    max-height: 75dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding: 8px 12px 12px;
+  }
+  html.sheet-open .drawer { display: flex; }
+  html.sheet-open .sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+    background: rgba(31, 27, 22, 0.45);
+  }
+  html.sheet-open .drawer .city-details .eyebrow { display: none; }
+  html[data-sheet="city"] #tabs,
+  html[data-sheet="city"] .tab-panel,
+  html[data-sheet="city"] .drawer-footer { display: none !important; }
+  html[data-sheet="domestic"] #city-details,
+  html[data-sheet="military"] #city-details,
+  html[data-sheet="personnel"] #city-details,
+  html[data-sheet="diplomacy"] #city-details,
+  html[data-sheet="chronicle"] #city-details,
+  html[data-sheet="chronicle"] .tab-panel,
+  html[data-sheet="chronicle"] .drawer-footer { display: none !important; }
+  html[data-sheet="chronicle"] #log {
+    display: block !important;
+    max-height: none;
+    padding: 0;
+  }
+  .drawer-footer { position: sticky; bottom: 0; }
+  .menu-extra { display: grid; gap: var(--sp-2); }
+  .menu-dialog {
+    width: min(420px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-width: 0;
+  }
+  .menu-dialog .legend { margin-top: 0; }
+
+  /* Title — sideways */
+  @media (orientation: landscape) {
+    .title-screen {
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      grid-template-rows: auto;
+      align-content: center;
+      justify-items: center;
+      column-gap: var(--sp-4);
+      row-gap: 6px;
+      padding: 8px 12px;
+    }
+    .title-screen .lang-toggle { order: 7; align-self: center; justify-self: center; min-height: 0; }
+    .title-actions { order: 6; }
+    #faction-note, .title-save-note { order: 8; }
+    .game-title, .title-other, .title-subtitle, .title-actions, .title-lang, .title-save-note, #faction-note {
+      grid-column: 1;
+    }
+    .title-screen .section-title { grid-column: 2; grid-row: 1; align-self: end; }
+    .faction-list { grid-column: 2; grid-row: 2 / span 6; width: 100%; align-self: center; }
+    .game-title { font-size: 26px; }
+    .title-other { font-size: 15px; }
+    .title-subtitle { font-size: 13px; }
+
+    /* Game — map left, rail right */
+    .game-screen {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 288px;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "map status"
+        "map latest"
+        "map city"
+        "map nav";
+    }
+    .top-bar {
+      grid-area: status;
+      min-height: 0;
+      padding: 6px 8px;
+    }
+    .top-actions, .top-bar .player-info { display: none; }
+    .game-body { grid-area: map; min-height: 0; }
+    .chronicle-latest { grid-area: latest; -webkit-line-clamp: 2; line-clamp: 2; }
+    .city-quick { grid-area: city; align-content: start; overflow: auto; }
+    .game-nav {
+      grid-area: nav;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .game-nav button { min-height: 44px; }
+    #menu-open-nav { display: block; }
+    .drawer {
+      left: auto;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      transform: none;
+      width: min(420px, 60vw);
+      max-width: min(420px, 60vw);
+      max-height: none;
+      height: 100%;
+      border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+      border-right: 0;
+      border-bottom: 2px solid var(--ink);
+    }
+    .menu-dialog[open] {
+      width: min(640px, calc(100vw - 16px));
+      grid-template-columns: 1fr 1fr;
+    }
+    .menu-dialog[open] h2,
+    .menu-dialog[open] .menu-extra { grid-column: 1 / -1; }
+  }
+
+  /* Roomy tablets */
+  @media (min-width: 700px) and (min-height: 600px) {
+    .title-screen { padding: var(--sp-5); gap: var(--sp-3); }
+    .game-title { font-size: 44px; }
+    .title-other { font-size: 24px; }
+    .title-screen .section-title { font-size: 20px; }
+    .faction-btn { min-height: 68px; }
+    .faction-name { font-size: 18px; }
+    .title-actions .large { min-height: 56px; font-size: 18px; }
+    .top-bar { min-height: 60px; padding: 6px 12px; }
+    .top-bar .player-info, .top-actions .lang-toggle { display: flex; }
+    .status-year { font-size: 17px; }
+    .chronicle-latest { font-size: 15px; min-height: 48px; }
+    .city-quick {
+      grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+      align-items: center;
+      padding: 10px 12px;
+    }
+    .city-quick-main { align-content: center; }
+    .city-quick .primary { min-height: 64px; }
+    .game-nav button { min-height: 56px; font-size: 16px; }
+    .map-controls .icon-btn, .map-controls #zoom-reset {
+      min-width: 48px;
+      min-height: 48px;
+    }
+  }
+
+  @media (orientation: portrait) and (min-width: 700px) and (min-height: 600px) {
+    .title-screen .lang-toggle {
+      position: absolute;
+      top: var(--sp-3);
+      right: var(--sp-3);
+      order: 0;
+    }
+    .title-screen > :not(.lang-toggle) { max-width: 560px; width: 100%; }
+  }
+
+  @media (orientation: landscape) and (min-width: 700px) and (min-height: 600px) {
+    .title-screen {
+      max-width: 1000px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .game-title { font-size: 40px; }
+    .top-bar .player-info, .top-actions { display: none; }
+    .game-screen { grid-template-columns: minmax(0, 1fr) 340px; }
+    .city-quick, .city-details-open { display: none; }
+    .city-rail {
+      display: flex;
+      flex-direction: column;
+      grid-area: city;
+      min-height: 0;
+      padding: 8px;
+      background: var(--parchment-deep);
+      gap: 8px;
+    }
+    .city-rail #city-details {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .city-rail #city-details .eyebrow { display: none; }
+    .city-rail .primary { flex: none; min-height: 48px; }
+    .game-nav button { min-height: 48px; }
+  }
+}
+
+@media (max-width: 1000px) and (orientation: portrait) and (max-height: 600px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: portrait) and (max-height: 600px) {
+  .title-subtitle { display: none; }
+  .faction-btn { min-height: 48px; }
+  .chronicle-latest { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+
+/* Very small windows, or enlarged text: allow the page to scroll instead of clipping. */
+@media (max-width: 1000px) and (orientation: portrait) and (max-width: 374px),
+       (max-width: 1000px) and (orientation: portrait) and (max-height: 539px),
+       (max-width: 1000px) and (orientation: landscape) and (max-width: 659px),
+       (max-width: 1000px) and (orientation: landscape) and (max-height: 329px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: portrait) and (max-width: 374px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: portrait) and (max-height: 539px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: landscape) and (max-width: 659px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: landscape) and (max-height: 329px) {
+  html, body { overflow: auto; height: auto; }
+  body { height: auto; min-height: 100dvh; }
+  .screen { height: auto; min-height: calc(100dvh - 8px); }
+  .game-screen { height: auto; }
+  .map-area { min-height: 220px; }
 }
