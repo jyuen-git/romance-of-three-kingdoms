@@ -49,7 +49,7 @@ function cityGlyph(x, y, tier, color, scale = 1) {
 }
 
 function troopBadge(troops) {
-  return `<span class="troop-badge num">${escapeHtml(t("map.troopBadge", { count: (troops / 1000).toFixed(1) }))}</span>`;
+  return `<span class="troop-badge num">${escapeHtml(formatCompactNumber(troops))}</span>`;
 }
 
 function roleGlyph(role, color) {

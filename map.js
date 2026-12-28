@@ -257,7 +257,7 @@ function renderOverlay() {
   const size = labelSize();
   const ring = c.id === ui.selectedCityId ? "" :
     `<circle class="hover-ring" cx="${p.x}" cy="${p.y}" r="${r}" fill="none" stroke="var(--map-label)" stroke-width="1.5" stroke-dasharray="3 2"/>`;
-  const badge = t("map.troopBadge", { count: (c.troops / 1000).toFixed(1) });
+  const badge = formatCompactNumber(c.troops);
   overlay.innerHTML = `${ring}
     <g class="map-badge" transform="translate(${p.x + r + size * 1.4} ${p.y - r - size})">
       <rect rx="2"/>

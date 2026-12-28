@@ -2,13 +2,14 @@
 //
 // To add a language: copy locales/en.json to locales/<code>.json, translate it,
 // add an entry to LOCALES below, then run `node tools/locales.js`.
+// Set compactNumbers: "myriad" on that entry for languages that count in 10,000s.
 
 const DEFAULT_LOCALE = "en";
 const LOCALE_STORAGE_KEY = "rotk.locale";
 
 const LOCALES = [
   { code: "en", short: "EN", name: "English" },
-  { code: "zh-Hant", short: "繁中", name: "繁體中文" }
+  { code: "zh-Hant", short: "繁中", name: "繁體中文", compactNumbers: "myriad" }
 ];
 
 // locales/fallback.js is a copy of the JSON files, used when index.html is opened as a file.
@@ -55,4 +56,37 @@ function otherLocale() {
 
 function formatNumber(n) {
   return Number(n).toLocaleString(currentLocale);
+}
+
+// Short form for badges: 14.0k in English, 1 萬 4 千 in Traditional Chinese.
+function formatCompactNumber(n) {
+  const locale = LOCALES.find(l => l.code === currentLocale);
+  if (locale.compactNumbers !== "myriad") {
+    return t("map.troopBadge", { count: (n / 1000).toFixed(1) });
+  }
+
+  const value = Math.max(0, Math.round(n));
+  if (value < 1000) return formatNumber(value);
+
+  // Below 10,000 keep hundreds: 4 千 5 百.
+  const hundredsTotal = Math.round(value / 100);
+  if (hundredsTotal < 100) {
+    const count = Math.floor(hundredsTotal / 10);
+    const hundreds = hundredsTotal % 10;
+    return hundreds ? t("number.thousandsHundreds", { count, hundreds }) : t("map.troopBadge", { count });
+  }
+
+  // Below 100,000,000 keep thousands: 6 萬 5 千.
+  const thousandsTotal = Math.round(value / 1000);
+  if (thousandsTotal < 100000) {
+    const myriads = Math.floor(thousandsTotal / 10);
+    const thousands = thousandsTotal % 10;
+    return thousands ? t("number.myriadsThousands", { myriads, thousands }) : t("number.myriads", { myriads });
+  }
+
+  // From 100,000,000 keep 10,000s: 1 億 2000 萬.
+  const myriadsTotal = Math.round(value / 10000);
+  const hundredMillions = Math.floor(myriadsTotal / 10000);
+  const myriads = myriadsTotal % 10000;
+  return myriads ? t("number.hundredMillionsMyriads", { hundredMillions, myriads }) : t("number.hundredMillions", { hundredMillions });
 }
