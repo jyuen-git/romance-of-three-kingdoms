@@ -24,40 +24,122 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function stackedLayout() {
-  return window.matchMedia("(max-width: 1000px)").matches;
+const ONE_SCREEN_QUERY = "(max-width: 1000px), (pointer: coarse) and (max-width: 1500px)";
+const ROOMY_QUERY = "(min-width: 700px) and (min-height: 600px)";
+
+function oneScreen() {
+  return window.matchMedia(ONE_SCREEN_QUERY).matches;
 }
 
-function mapPageScroll() {
-  return stackedLayout() && ui.camera.k <= ZOOM_MIN;
+function roomyLayout() {
+  return oneScreen() && window.matchMedia(ROOMY_QUERY).matches;
+}
+
+function portraitLayout() {
+  return window.matchMedia("(orientation: portrait)").matches;
+}
+
+function cityPanelLayout() {
+  return roomyLayout() && !portraitLayout();
+}
+
+function mapBoxSize() {
+  const box = mapSvg().getBoundingClientRect();
+  return { width: box.width, height: box.height };
+}
+
+function fitScale(width, height) {
+  if (!width || !height) return 1;
+  return Math.min(width / MAP_WIDTH, height / MAP_HEIGHT);
+}
+
+function fillZoom(width = mapBoxSize().width, height = mapBoxSize().height) {
+  const fit = fitScale(width, height);
+  if (!fit) return 1;
+  return Math.max(width / MAP_WIDTH, height / MAP_HEIGHT) / fit;
+}
+
+function zoomMax() {
+  if (!oneScreen()) return ZOOM_MAX;
+  const { width, height } = mapBoxSize();
+  if (width < 2 || height < 2) return ZOOM_MAX;
+  return Math.max(ZOOM_MAX, 1.5 * fillZoom(width, height));
+}
+
+function viewSize(k, width, height) {
+  if (!oneScreen()) return { w: MAP_WIDTH / k, h: MAP_HEIGHT / k };
+  const size = width && height ? { width, height } : mapBoxSize();
+  if (size.width < 2 || size.height < 2) return { w: MAP_WIDTH / k, h: MAP_HEIGHT / k };
+  const scale = fitScale(size.width, size.height) * k;
+  return { w: size.width / scale, h: size.height / scale };
+}
+
+function clampCamera(x, y, k, width, height) {
+  k = clamp(k, ZOOM_MIN, zoomMax());
+  const { w, h } = viewSize(k, width, height);
+  if (w >= MAP_WIDTH) x = (MAP_WIDTH - w) / 2;
+  else x = clamp(x, 0, MAP_WIDTH - w);
+  if (h >= MAP_HEIGHT) y = (MAP_HEIGHT - h) / 2;
+  else y = clamp(y, 0, MAP_HEIGHT - h);
+  return { x, y, k };
 }
 
 function setCamera(x, y, k) {
-  k = clamp(k, ZOOM_MIN, ZOOM_MAX);
-  ui.camera = {
-    x: clamp(x, 0, MAP_WIDTH - MAP_WIDTH / k),
-    y: clamp(y, 0, MAP_HEIGHT - MAP_HEIGHT / k),
-    k
-  };
+  ui.camera = clampCamera(x, y, k);
   applyCamera();
 }
 
 function applyCamera() {
   const { x, y, k } = ui.camera;
-  mapSvg().setAttribute("viewBox", `${x} ${y} ${MAP_WIDTH / k} ${MAP_HEIGHT / k}`);
+  const { w, h } = viewSize(k);
+  mapSvg().setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+}
+
+function mapCenter() {
+  const { x, y, k } = ui.camera;
+  const { w, h } = viewSize(k);
+  return { x: x + w / 2, y: y + h / 2 };
+}
+
+function centerOnCity(cityId, k = ui.camera.k) {
+  const p = CITY_POSITIONS[cityId];
+  if (!p) return;
+  const { w, h } = viewSize(k);
+  setCamera(p.x - w / 2, p.y - h / 2, k);
+}
+
+function openingCamera(cityId) {
+  const k = oneScreen() ? fillZoom() : 1;
+  const p = CITY_POSITIONS[cityId] || { x: MAP_WIDTH / 2, y: MAP_HEIGHT / 2 };
+  const { w, h } = viewSize(k);
+  return clampCamera(p.x - w / 2, p.y - h / 2, k);
+}
+
+function applyOpeningView(cityId) {
+  const cam = openingCamera(cityId || ui.selectedCityId);
+  ui.camera = cam;
+  applyCamera();
 }
 
 function zoomMap(factor) {
   const { x, y, k } = ui.camera;
-  const next = clamp(k * factor, ZOOM_MIN, ZOOM_MAX);
+  const next = clamp(k * factor, ZOOM_MIN, zoomMax());
   if (next === k) return;
-  const cx = x + MAP_WIDTH / 2 / k;
-  const cy = y + MAP_HEIGHT / 2 / k;
-  setCamera(cx - MAP_WIDTH / 2 / next, cy - MAP_HEIGHT / 2 / next, next);
+  const { w, h } = viewSize(k);
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const view = viewSize(next);
+  setCamera(cx - view.w / 2, cy - view.h / 2, next);
   renderMap();
 }
 
 function resetMapView() {
+  if (oneScreen()) {
+    if (ui.camera.k <= ZOOM_MIN + 0.001) applyOpeningView(ui.selectedCityId);
+    else setCamera((MAP_WIDTH - viewSize(1).w) / 2, (MAP_HEIGHT - viewSize(1).h) / 2, 1);
+    renderMap();
+    return;
+  }
   setCamera(0, 0, 1);
   renderMap();
 }
@@ -93,8 +175,54 @@ function labelSize() {
 
 function updateMapMode() {
   const svg = mapSvg();
-  svg.classList.toggle("page-scroll", mapPageScroll());
   svg.classList.toggle("zoomed", ui.camera.k > ZOOM_MIN);
+}
+
+let lastMapBox = { width: 0, height: 0 };
+let pendingOpeningView = false;
+
+function requestOpeningView() {
+  pendingOpeningView = oneScreen();
+  if (!pendingOpeningView) ui.camera = { x: 0, y: 0, k: 1 };
+}
+
+function syncMapViewport() {
+  const size = mapBoxSize();
+  if (size.width < 2 || size.height < 2) return;
+  if (pendingOpeningView && oneScreen()) {
+    applyOpeningView(ui.selectedCityId);
+    pendingOpeningView = false;
+    lastMapBox = size;
+    return;
+  }
+  if (!oneScreen()) {
+    lastMapBox = size;
+    ui.camera = clampCamera(ui.camera.x, ui.camera.y, Math.min(ui.camera.k, ZOOM_MAX));
+    applyCamera();
+    return;
+  }
+  if (lastMapBox.width > 1 && (Math.abs(size.width - lastMapBox.width) > 1 || Math.abs(size.height - lastMapBox.height) > 1)) {
+    const oldView = viewSize(ui.camera.k, lastMapBox.width, lastMapBox.height);
+    const cx = ui.camera.x + oldView.w / 2;
+    const cy = ui.camera.y + oldView.h / 2;
+    const k = clamp(ui.camera.k, ZOOM_MIN, zoomMax());
+    const view = viewSize(k, size.width, size.height);
+    ui.camera = clampCamera(cx - view.w / 2, cy - view.h / 2, k, size.width, size.height);
+    const p = CITY_POSITIONS[ui.selectedCityId];
+    if (p) {
+      const { x, y } = ui.camera;
+      const shown = viewSize(ui.camera.k, size.width, size.height);
+      if (p.x < x || p.x > x + shown.w || p.y < y || p.y > y + shown.h) {
+        const next = viewSize(ui.camera.k, size.width, size.height);
+        ui.camera = clampCamera(p.x - next.w / 2, p.y - next.h / 2, ui.camera.k, size.width, size.height);
+      }
+    }
+    applyCamera();
+  } else {
+    ui.camera = clampCamera(ui.camera.x, ui.camera.y, ui.camera.k, size.width, size.height);
+    applyCamera();
+  }
+  lastMapBox = size;
 }
 
 function initMap() {
@@ -140,10 +268,12 @@ function initMap() {
   document.getElementById("zoom-reset").addEventListener("click", resetMapView);
 
   let lastWidth = 0;
+  let lastHeight = 0;
   new ResizeObserver(entries => {
-    const width = entries[0].contentRect.width;
-    if (width && Math.abs(width - lastWidth) > 1) {
+    const { width, height } = entries[0].contentRect;
+    if ((width && Math.abs(width - lastWidth) > 1) || (height && Math.abs(height - lastHeight) > 1)) {
       lastWidth = width;
+      lastHeight = height;
       renderMap();
     }
   }).observe(svg);
@@ -204,8 +334,7 @@ function onMapPointerDown(e) {
     vx: ui.camera.x,
     vy: ui.camera.y,
     moved: false,
-    city: cityAt(e),
-    scroll: mapPageScroll()
+    city: cityAt(e)
   };
 }
 
@@ -219,12 +348,14 @@ function onMapPointerMove(e) {
     const [a, b] = [...activePointers.values()];
     const dist = pointerDistance(a, b);
     if (pinch.dist > 0) {
-      const next = clamp(pinch.k * (dist / pinch.dist), ZOOM_MIN, ZOOM_MAX);
+      const next = clamp(pinch.k * (dist / pinch.dist), ZOOM_MIN, zoomMax());
       if (next !== ui.camera.k) {
         const { x, y, k } = ui.camera;
-        const cx = x + MAP_WIDTH / 2 / k;
-        const cy = y + MAP_HEIGHT / 2 / k;
-        setCamera(cx - MAP_WIDTH / 2 / next, cy - MAP_HEIGHT / 2 / next, next);
+        const { w, h } = viewSize(k);
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        const view = viewSize(next);
+        setCamera(cx - view.w / 2, cy - view.h / 2, next);
         renderMap();
       }
     }
@@ -240,7 +371,6 @@ function onMapPointerMove(e) {
   const dy = e.clientY - mapDrag.py;
   if (!mapDrag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
   mapDrag.moved = true;
-  if (mapDrag.scroll) return;
   mapSvg().classList.add("dragging");
   setHover(null);
   const u = unitsPerPixel();
@@ -257,6 +387,7 @@ function onMapPointerUp(e) {
   const { moved, city } = mapDrag;
   endMapDrag();
   if (!moved && city) selectCity(city);
+  else if (moved) renderMap();
 }
 
 function endMapDrag() {
@@ -266,7 +397,6 @@ function endMapDrag() {
 
 let lastWheel = 0;
 function onMapWheel(e) {
-  if (mapPageScroll()) return;
   e.preventDefault();
   const now = Date.now();
   if (now - lastWheel < 150 || !e.deltaY) return;
@@ -310,7 +440,15 @@ function labelPlacements(preferred) {
 }
 
 function hideCrowdedLabels() {
-  return stackedLayout();
+  return oneScreen();
+}
+
+function mapControlObstacles() {
+  if (!oneScreen()) return [];
+  return [...document.querySelectorAll(".map-controls button")].map(button => {
+    const box = button.getBoundingClientRect();
+    return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+  });
 }
 
 function boxesOverlap(a, b, gap) {
@@ -361,6 +499,7 @@ function labelFits(box, cityId, markers, placed, maxGap, mapBox, belong) {
   if (box.left < mapBox.left + 1 || box.right > mapBox.right - 1 || box.top < mapBox.top + 1 || box.bottom > mapBox.bottom - 1) return false;
   if (placed.some(other => other.id !== cityId && other.box && boxesOverlap(box, other.box, 2))) return false;
   if (markers.some(marker => marker.id !== cityId && marker.box && boxesOverlap(box, marker.box, 2))) return false;
+  if (mapControlObstacles().some(obstacle => boxesOverlap(box, obstacle, 2))) return false;
   const own = markers.find(marker => marker.id === cityId);
   if (!own || !own.box || boxesOverlap(box, own.box, 1) || boxGap(box, own.box) > maxGap) return false;
   if (!belong) return true;
@@ -484,18 +623,29 @@ function layoutLabels(size) {
 
 function renderMap() {
   const svg = mapSvg();
-  applyCamera();
+  syncMapViewport();
   updateMapMode();
   svg.setAttribute("aria-label", t("map.label"));
   const k = ui.camera.k;
+  const maxK = zoomMax();
   document.getElementById("zoom-level").textContent = t("map.zoomLevel", { percent: Math.round(k * 100) });
-  document.getElementById("zoom-in").disabled = k >= ZOOM_MAX;
-  document.getElementById("zoom-out").disabled = k <= ZOOM_MIN;
+  document.getElementById("zoom-in").disabled = k >= maxK - 0.001;
+  document.getElementById("zoom-out").disabled = k <= ZOOM_MIN + 0.001;
   const hint = document.querySelector(".map-hint");
-  if (hint) {
-    hint.textContent = stackedLayout()
-      ? t(ui.camera.k > ZOOM_MIN ? "map.hintNarrowZoomed" : "map.hintNarrow")
-      : t("map.hint");
+  if (hint) hint.textContent = t("map.hint");
+  const reset = document.getElementById("zoom-reset");
+  if (oneScreen()) {
+    reset.removeAttribute("data-i18n");
+    reset.classList.add("icon-btn");
+    reset.classList.remove("compact-btn");
+    reset.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>`;
+    reset.setAttribute("aria-label", t(k <= ZOOM_MIN + 0.001 ? "map.focus" : "map.fit"));
+  } else {
+    reset.classList.remove("icon-btn");
+    reset.classList.add("compact-btn");
+    reset.dataset.i18n = "map.reset";
+    reset.removeAttribute("aria-label");
+    reset.textContent = t("map.reset");
   }
 
   // Draw every road edge first so crossing roads join cleanly.
@@ -546,9 +696,12 @@ function renderMap() {
 
   renderOverlay();
 
-  document.getElementById("legend").innerHTML = [...FACTION_ORDER, null].map(f =>
+  const legendHtml = [...FACTION_ORDER, null].map(f =>
     `<span class="legend-item"><span class="swatch" style="background:${factionColor(f)}"></span>${escapeHtml(factionName(f))}</span>`
   ).join("");
+  document.getElementById("legend").innerHTML = legendHtml;
+  const menuLegend = document.getElementById("menu-legend");
+  if (menuLegend) menuLegend.innerHTML = legendHtml;
 }
 
 function renderOverlay() {

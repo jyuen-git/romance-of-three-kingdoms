@@ -147,8 +147,13 @@ const ui = {
   drawerTab: "domestic",
   logOpen: true,
   camera: { x: 0, y: 0, k: 1 },
-  pickedFaction: "liu"
+  pickedFaction: "liu",
+  sheet: null
 };
+
+const SHEETS = ["city", "domestic", "military", "personnel", "diplomacy", "chronicle"];
+let sheetOpener = null;
+let lastLayoutKey = "";
 
 const DEVELOP_COST = 100;
 const SEASONS = ["spring", "summer", "autumn", "winter"];
@@ -243,8 +248,10 @@ function newGame() {
     selectedCityId: factions[playerFaction].capital,
     drawerTab: "domestic",
     logOpen: true,
-    camera: { x: 0, y: 0, k: 1 }
+    camera: { x: 0, y: 0, k: 1 },
+    sheet: null
   });
+  requestOpeningView();
 }
 
 // vars hold ids, so old entries re-translate when the language changes.
@@ -273,6 +280,42 @@ function logText({ key, vars }) {
 const $ = id => document.getElementById(id);
 const h = escapeHtml;
 
+function layoutKey() {
+  return `${oneScreen() ? 1 : 0}:${roomyLayout() ? 1 : 0}:${portraitLayout() ? 1 : 0}:${cityPanelLayout() ? 1 : 0}`;
+}
+
+function syncLayoutChrome() {
+  const root = document.documentElement;
+  const one = oneScreen();
+  if (!one) ui.sheet = null;
+  if (cityPanelLayout() && ui.sheet === "city") ui.sheet = null;
+  root.classList.toggle("one-screen", one);
+  root.classList.toggle("sheet-open", Boolean(one && ui.sheet && ui.screen === "game"));
+  if (one && ui.sheet) root.dataset.sheet = ui.sheet;
+  else delete root.dataset.sheet;
+  $("sheet-backdrop").hidden = !(one && ui.sheet && ui.screen === "game");
+  placeCityDetails();
+  placeChronicleLog();
+}
+
+function placeCityDetails() {
+  const details = $("city-details");
+  if (cityPanelLayout() && ui.screen === "game") {
+    $("city-rail").insertBefore(details, $("develop-rail"));
+  } else if (details.parentElement !== $("drawer")) {
+    $("drawer").insertBefore(details, $("tabs"));
+  }
+}
+
+function placeChronicleLog() {
+  const log = $("log");
+  if (oneScreen() && ui.sheet === "chronicle" && ui.screen === "game") {
+    $("drawer").insertBefore(log, $("tabs"));
+  } else if (log.parentElement !== document.querySelector(".chronicle")) {
+    document.querySelector(".chronicle").appendChild(log);
+  }
+}
+
 function render() {
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-label]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); });
@@ -280,11 +323,14 @@ function render() {
 
   $("title-screen").hidden = ui.screen !== "title";
   $("game-screen").hidden = ui.screen !== "game";
+  syncLayoutChrome();
   renderTitle();
   renderTopBar();
   renderDrawer();
   renderChronicle();
+  renderSheets();
   if (ui.screen === "game") renderMap();
+  lastLayoutKey = layoutKey();
 }
 
 function renderLanguageToggles() {
@@ -308,6 +354,8 @@ function renderTitle() {
   const playable = ui.pickedFaction === "liu";
   $("faction-note").hidden = playable;
   $("new-game").disabled = !playable;
+  const saveNote = document.querySelector(".title-save-note");
+  if (saveNote) saveNote.hidden = oneScreen() && !playable;
 }
 
 function renderTopBar() {
@@ -316,7 +364,11 @@ function renderTopBar() {
     <span class="num" id="status-turn">${h(t("hud.turnValue", { turn: gameState.turn }))}</span>
     <span class="num" id="status-gold">${h(t("hud.goldValue", { gold: formatNumber(gameState.gold) }))}</span>
     <span class="status-food">${h(t("hud.foodValue"))}</span>`;
-  $("player-info").innerHTML = `<span class="swatch" style="background:${factionColor(playerFaction)}"></span>${h(t("hud.player", { faction: factionName(playerFaction) }))}`;
+  const player = `<span class="swatch" style="background:${factionColor(playerFaction)}"></span>${h(t("hud.player", { faction: factionName(playerFaction) }))}`;
+  $("player-info").innerHTML = player;
+  $("menu-player").innerHTML = player;
+  $("menu-food").textContent = t("hud.foodValue");
+  $("menu-hint").textContent = t("map.hintNarrowZoomed");
 }
 
 function statRow(labelKey, value, pct) {
@@ -369,11 +421,20 @@ function renderDrawer() {
   }
 
   // Domestic
+  const developNote = owned ? t("action.developCost", { gold: DEVELOP_COST }) : t("action.notOwned");
   $("develop").disabled = !owned;
   $("develop-quick").disabled = !owned;
-  $("develop-note").textContent = owned ? t("action.developCost", { gold: DEVELOP_COST }) : t("action.notOwned");
+  $("develop-rail").disabled = !owned;
+  $("develop-note").textContent = developNote;
+  $("develop-quick-note").textContent = developNote;
+  $("develop-rail-note").textContent = developNote;
   $("city-quick-name").textContent = cityName(city.id);
   $("city-quick-holder").textContent = t("city.holder", { faction: factionName(city.owner) });
+  $("city-quick-stats").textContent = t("city.quickStats", {
+    agriculture: formatNumber(city.agriculture),
+    commerce: formatNumber(city.commerce),
+    troops: formatNumber(city.troops)
+  });
   const mine = getPlayerCities();
   $("cities").innerHTML = mine.map(c => `
     <button type="button" class="city" data-select="${c.id}" aria-pressed="${c.id === city.id}" style="--faction:${factionColor(c.owner)}">
@@ -460,17 +521,72 @@ function renderChronicle() {
   toggle.setAttribute("aria-expanded", ui.logOpen);
   toggle.innerHTML = `<span aria-hidden="true">${ui.logOpen ? "▾" : "▸"}</span> ${h(t("hud.chronicle"))}`;
   const logEl = $("log");
-  logEl.hidden = !ui.logOpen;
+  logEl.hidden = oneScreen() ? ui.sheet !== "chronicle" : !ui.logOpen;
   logEl.innerHTML = chronicle.map(entry => `<div class="log-entry">${h(logText(entry))}</div>`).join("");
+  $("chronicle-latest").textContent = chronicle[0] ? logText(chronicle[0]) : "";
+}
+
+function sheetTitleKey(sheet) {
+  return {
+    city: "city.details",
+    domestic: "tab.domestic",
+    military: "tab.military",
+    personnel: "tab.personnel",
+    diplomacy: "tab.diplomacy",
+    chronicle: "hud.chronicle"
+  }[sheet];
+}
+
+function renderSheets() {
+  const drawer = $("drawer");
+  const one = oneScreen() && ui.screen === "game";
+  if (one && ui.sheet) {
+    drawer.setAttribute("role", "dialog");
+    drawer.setAttribute("aria-modal", "true");
+    drawer.setAttribute("aria-labelledby", "sheet-title");
+    $("sheet-title").textContent = t(sheetTitleKey(ui.sheet));
+  } else {
+    drawer.removeAttribute("role");
+    drawer.removeAttribute("aria-modal");
+    drawer.removeAttribute("aria-labelledby");
+  }
+  for (const tab of TABS) {
+    $(`panel-${tab}`).hidden = one ? ui.sheet !== tab : tab !== ui.drawerTab;
+  }
+  $("city-details").hidden = one && !cityPanelLayout() && ui.sheet !== "city";
+  document.querySelectorAll("#game-nav [data-sheet]").forEach(button => {
+    button.setAttribute("aria-pressed", button.dataset.sheet === ui.sheet);
+  });
+}
+
+function openSheet(name, opener) {
+  if (!oneScreen() || !SHEETS.includes(name)) return;
+  if (cityPanelLayout() && name === "city") return;
+  sheetOpener = opener || document.activeElement;
+  ui.sheet = name;
+  if (TABS.includes(name)) ui.drawerTab = name;
+  render();
+  $("sheet-close").focus();
+}
+
+function closeSheet() {
+  if (!ui.sheet) return;
+  ui.sheet = null;
+  render();
+  if (sheetOpener && typeof sheetOpener.focus === "function") sheetOpener.focus();
+  sheetOpener = null;
 }
 
 // ---------- Input ----------
 
-function selectCity(id) {
+function selectCity(id, fromList) {
   if (!getCity(id)) return;
   ui.selectedCityId = id;
-  renderDrawer();
-  renderMap();
+  if (oneScreen() && fromList) {
+    ui.sheet = null;
+    centerOnCity(id);
+  }
+  render();
 }
 
 function switchLanguage(code) {
@@ -478,9 +594,10 @@ function switchLanguage(code) {
   render();
 }
 
-function runDevelop(cityId) {
+function runDevelop(cityId, closeAfter) {
   const result = develop(cityId);
   addLog(result.messageKey, result.vars);
+  if (closeAfter) ui.sheet = null;
   render();
 }
 
@@ -501,7 +618,9 @@ function bindInput() {
       return;
     }
     const city = e.target.closest("[data-select]");
-    if (city) return selectCity(city.dataset.select);
+    if (city) return selectCity(city.dataset.select, true);
+    const sheetBtn = e.target.closest("[data-sheet]");
+    if (sheetBtn) return openSheet(sheetBtn.dataset.sheet, sheetBtn);
     const tab = e.target.closest("[data-tab]");
     if (tab) {
       ui.drawerTab = tab.dataset.tab;
@@ -522,21 +641,49 @@ function bindInput() {
     newGame();
     render();
   });
-  $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId));
+  $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId, oneScreen()));
   $("develop-quick").addEventListener("click", () => runDevelop(ui.selectedCityId));
+  $("develop-rail").addEventListener("click", () => runDevelop(ui.selectedCityId));
+  $("city-details-open").addEventListener("click", e => openSheet("city", e.currentTarget));
+  $("chronicle-latest").addEventListener("click", e => openSheet("chronicle", e.currentTarget));
+  $("sheet-close").addEventListener("click", closeSheet);
+  $("sheet-backdrop").addEventListener("click", closeSheet);
   $("log-toggle").addEventListener("click", () => {
     ui.logOpen = !ui.logOpen;
     renderChronicle();
   });
 
   const menu = $("menu-dialog");
-  $("menu-open").addEventListener("click", () => menu.showModal());
+  const openMenu = () => menu.showModal();
+  $("menu-open").addEventListener("click", openMenu);
+  $("menu-open-nav").addEventListener("click", openMenu);
   $("menu-resume").addEventListener("click", () => menu.close());
   $("menu-title").addEventListener("click", () => {
     menu.close();
     ui.screen = "title";
+    ui.sheet = null;
     render();
   });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && ui.sheet && !$("menu-dialog").open) {
+      e.preventDefault();
+      closeSheet();
+    }
+  });
+
+  const onLayoutChange = () => {
+    if (layoutKey() === lastLayoutKey) return;
+    if (ui.screen === "game") render();
+    else {
+      syncLayoutChrome();
+      renderTitle();
+    }
+  };
+  window.matchMedia(ONE_SCREEN_QUERY).addEventListener("change", onLayoutChange);
+  window.matchMedia(ROOMY_QUERY).addEventListener("change", onLayoutChange);
+  window.matchMedia("(orientation: portrait)").addEventListener("change", onLayoutChange);
+  window.addEventListener("resize", onLayoutChange);
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
