@@ -65,7 +65,7 @@ function initMap() {
     const d = windingPath(pathPoints(r.d), 11 + i, 10);
     return `<path d="${d}" fill="none" stroke="var(--map-river-bank)" stroke-width="${r.width + 2.5}" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="${d}" fill="none" stroke="var(--map-river)" stroke-width="${r.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }).join("");
+  }).reverse().join("");
   svg.innerHTML = `
     <defs><clipPath id="land-clip"><path d="${LAND_PATH}"/></clipPath></defs>
     <g id="layer-sea"><rect x="0" y="0" width="${MAP_WIDTH}" height="${MAP_HEIGHT}" fill="var(--map-sea-deep)"/></g>
@@ -191,12 +191,15 @@ function renderMap() {
   document.getElementById("zoom-in").disabled = k >= ZOOM_MAX;
   document.getElementById("zoom-out").disabled = k <= ZOOM_MIN;
 
-  document.getElementById("layer-roads").innerHTML = roads.map(([a, b], i) => {
+  // Draw every road edge first so crossing roads join cleanly.
+  const roadPaths = roads.map(([a, b], i) => {
     const pa = CITY_POSITIONS[a], pb = CITY_POSITIONS[b];
     const mine = getCity(a).owner === playerFaction && getCity(b).owner === playerFaction;
-    const d = windingPath([[pa.x, pa.y], [pb.x, pb.y]], 100 + i, 14);
-    return `<path class="road${mine ? " mine" : ""}" d="${d}" fill="none"/>`;
-  }).join("");
+    return { d: windingPath([[pa.x, pa.y], [pb.x, pb.y]], 100 + i, 14), mine };
+  });
+  document.getElementById("layer-roads").innerHTML =
+    roadPaths.map(r => `<path class="road-edge" d="${r.d}" fill="none"/>`).join("") +
+    roadPaths.map(r => `<path class="road${r.mine ? " mine" : ""}" d="${r.d}" fill="none"/>`).join("");
 
   // Draw the selected city last so it sits on top.
   const ordered = cities.filter(c => c.id !== ui.selectedCityId).concat(getCity(ui.selectedCityId) || []);

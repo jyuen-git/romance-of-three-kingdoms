@@ -9,8 +9,8 @@
   /* Relief map */
   --map-sea-deep: #16305A; --map-sea-shallow: #2F6B66;
   --map-plain: #6A8648; --map-forest: #2C5226; --map-valley: #0F2212; --map-highland: #9A8C5C;
-  --map-river: #4F7F7C; --map-river-bank: #1A3324;
-  --map-border: #C9B27A; --map-road: #F0E2B6; --map-mine: #7FE0A0;
+  --map-river: #2F78D6; --map-river-bank: #0E2A55;
+  --map-border: #C9B27A; --map-road: #FFF6DC; --map-road-edge: #2A1A0C; --map-mine: #7FE0A0;
   --map-outline: #120E0A; --map-wall: #B89A6A; --map-wall-dark: #6E5638; --map-yard: #4A3B2A;
   --map-roof: #8A8F96; --map-roof-capital: #B0603A; --map-pole: #D8B48A; --map-banner-edge: #F2D6B0;
   --map-label: #FFFFFF; --map-select: #FFD84A;
@@ -162,8 +162,10 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
 #map image { image-rendering: pixelated; }
 #layer-sea, #layer-terrain, #layer-borders, #layer-rivers, #layer-roads, #layer-overlay { pointer-events: none; }
 .banner { filter: brightness(1.25) saturate(1.2); }
-.road { stroke: var(--map-road); stroke-width: 1.6; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.8; }
-.road.mine { stroke: var(--map-mine); stroke-width: 2.2; opacity: 0.95; }
+#layer-borders { opacity: 0.7; }
+.road-edge { stroke: var(--map-road-edge); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.road { stroke: var(--map-road); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.road.mine { stroke: var(--map-mine); stroke-width: 3.5; }
 .city-label text {
   font-family: var(--font-sans); font-weight: 600; fill: var(--map-label);
   stroke: var(--map-outline); stroke-linejoin: round; paint-order: stroke fill;
