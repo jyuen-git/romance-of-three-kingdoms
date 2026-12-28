@@ -1,0 +1,15 @@
+{
+  "title": "Romance of the Three Kingdoms",
+  "subtitle": "Prototype — 5 warlords, 50 officers, 20 cities",
+  "status": "Status",
+  "playingAs": "Playing as",
+  "yourCities": "Your Cities",
+  "yourOfficers": "Your Officers",
+  "actionLog": "Action Log",
+  "developCity": "Develop Selected City (+Agriculture)",
+  "year": "Year",
+  "turn": "Turn",
+  "gold": "Gold",
+  "welcome": "Welcome to the Romance of the Three Kingdoms prototype.",
+  "playAsLiuBei": "You play as Liu Bei. Develop your cities to grow stronger."
+}
