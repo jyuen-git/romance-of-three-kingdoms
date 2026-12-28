@@ -60,22 +60,20 @@ function labelSize() {
 
 function initMap() {
   const svg = mapSvg();
+  const terrain = buildTerrainImage();
+  const rivers = RIVERS.map((r, i) => {
+    const d = windingPath(pathPoints(r.d), 11 + i, 10);
+    return `<path d="${d}" fill="none" stroke="var(--map-river-bank)" stroke-width="${r.width + 2.5}" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="var(--map-river)" stroke-width="${r.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
   svg.innerHTML = `
-    <defs>
-      <pattern id="paper" width="6" height="6" patternUnits="userSpaceOnUse">
-        <rect width="6" height="6" fill="var(--parchment)"/>
-        <circle cx="1" cy="1" r="0.4" fill="var(--parchment-deep)"/>
-      </pattern>
-    </defs>
-    <g id="layer-sea"><rect x="0" y="0" width="${MAP_WIDTH}" height="${MAP_HEIGHT}" fill="var(--water)"/></g>
-    <g id="layer-land"><path d="${LAND_PATH}" fill="url(#paper)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/></g>
-    <g id="layer-terrain">
-      ${TERRAIN_AREAS.map(a => `<ellipse cx="${a.cx}" cy="${a.cy}" rx="${a.rx}" ry="${a.ry}" fill="${a.fill}" opacity="${a.opacity}"/>`).join("")}
-      <g fill="none" stroke="var(--mountain)" stroke-width="1.1" opacity="0.7">${MOUNTAIN_PATHS.map(d => `<path d="${d}"/>`).join("")}</g>
-    </g>
-    <g id="layer-rivers">
-      ${RIVERS.map(r => `<path d="${r.d}" fill="none" stroke="${r.stroke}" stroke-width="${r.width}" stroke-linecap="round" stroke-linejoin="round" opacity="${r.opacity}"/>`).join("")}
-      ${LAKES.map(l => `<ellipse cx="${l.cx}" cy="${l.cy}" rx="${l.rx}" ry="${l.ry}" fill="var(--river)" opacity="0.45"/>`).join("")}
+    <defs><clipPath id="land-clip"><path d="${LAND_PATH}"/></clipPath></defs>
+    <g id="layer-sea"><rect x="0" y="0" width="${MAP_WIDTH}" height="${MAP_HEIGHT}" fill="var(--map-sea-deep)"/></g>
+    <g id="layer-terrain"><image href="${terrain.url}" width="${MAP_WIDTH}" height="${MAP_HEIGHT}"/></g>
+    <g id="layer-borders"><image href="${buildBorderImage(terrain.land)}" width="${MAP_WIDTH}" height="${MAP_HEIGHT}"/></g>
+    <g id="layer-rivers" clip-path="url(#land-clip)">
+      ${rivers}
+      ${LAKES.map((l, i) => `<path d="${lakePath(l, 30 + i)}" fill="var(--map-river)" stroke="var(--map-river-bank)" stroke-width="2"/>`).join("")}
     </g>
     <g id="layer-roads"></g>
     <g id="layer-cities"></g>
@@ -193,11 +191,11 @@ function renderMap() {
   document.getElementById("zoom-in").disabled = k >= ZOOM_MAX;
   document.getElementById("zoom-out").disabled = k <= ZOOM_MIN;
 
-  document.getElementById("layer-roads").innerHTML = roads.map(([a, b]) => {
+  document.getElementById("layer-roads").innerHTML = roads.map(([a, b], i) => {
     const pa = CITY_POSITIONS[a], pb = CITY_POSITIONS[b];
     const mine = getCity(a).owner === playerFaction && getCity(b).owner === playerFaction;
-    return `<line class="road" x1="${pa.x}" y1="${pa.y}" x2="${pb.x}" y2="${pb.y}"
-      stroke="${mine ? factionColor(playerFaction) : "var(--ink-soft)"}" stroke-width="${mine ? 2.6 : 1.8}" stroke-dasharray="7 4" opacity="0.75"/>`;
+    const d = windingPath([[pa.x, pa.y], [pb.x, pb.y]], 100 + i, 14);
+    return `<path class="road${mine ? " mine" : ""}" d="${d}" fill="none"/>`;
   }).join("");
 
   // Draw the selected city last so it sits on top.
@@ -210,18 +208,14 @@ function renderMap() {
     const selected = c.id === ui.selectedCityId;
     return `<g class="map-city" data-city="${c.id}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${escapeHtml(cityName(c.id))}">
       <circle cx="${p.x}" cy="${p.y}" r="${HIT_RADIUS}" fill="transparent"/>
-      ${selected ? `<circle class="selected-ring" cx="${p.x}" cy="${p.y}" r="${glyphWidth(tier) + 9}" fill="none" stroke="var(--vermilion)" stroke-width="2.5"/>` : ""}
+      ${selected ? `<circle class="selected-ring" cx="${p.x}" cy="${p.y}" r="${glyphWidth(tier) + 8}" fill="var(--map-select)" fill-opacity="0.25" stroke="var(--map-select)" stroke-width="2.5"/>` : ""}
       ${cityGlyph(p.x, p.y, tier, color)}
-      ${c.owner === playerFaction ? `<circle cx="${p.x - 14}" cy="${p.y + 10}" r="4" fill="${color}" stroke="var(--panel)" stroke-width="1.2"/>` : ""}
+      ${c.owner === playerFaction ? `<circle cx="${p.x + glyphWidth(tier) + 2}" cy="${p.y + 6}" r="3.5" fill="var(--map-mine)" stroke="var(--map-outline)" stroke-width="1.2"/>` : ""}
     </g>`;
   }).join("");
 
   const size = labelSize();
-  const placeLabels = MAP_LABELS.map(l => `<text class="place-label" x="${l.x}" y="${l.y}" font-size="${size}"
-    text-anchor="${l.anchor || "start"}" fill="${l.fill || "var(--ink-soft)"}"
-    ${l.rotate ? `transform="rotate(${l.rotate} ${l.x} ${l.y})"` : ""}>${escapeHtml(t(l.key))}</text>`).join("");
-
-  // Push nameplates outward when small screens enlarge them.
+  // Push labels outward when small screens enlarge them.
   const spread = Math.max(1, size / 15);
   const cityLabels = ordered.map(c => {
     const p = CITY_POSITIONS[c.id];
@@ -229,23 +223,12 @@ function renderMap() {
     if (c.id === ui.selectedCityId) classes.push("selected");
     if (c.owner === playerFaction) classes.push("mine");
     return `<g class="${classes.join(" ")}" data-label="${c.id}">
-      <rect rx="2"/>
-      <text x="${p.x + p.dx * spread}" y="${p.y + p.dy * spread + 3}" text-anchor="${p.anchor}" font-size="${size}">${escapeHtml(cityName(c.id))}</text>
+      <text x="${p.x + p.dx * spread}" y="${p.y + p.dy * spread}" text-anchor="${p.anchor}" font-size="${size}" stroke-width="${size * 0.28}">${escapeHtml(cityName(c.id))}</text>
     </g>`;
   }).join("");
 
   const labels = document.getElementById("layer-labels");
-  labels.innerHTML = placeLabels + cityLabels;
-  // Fit each nameplate to its measured text.
-  labels.querySelectorAll(".city-label").forEach(g => {
-    const box = g.querySelector("text").getBBox();
-    const pad = size * 0.3;
-    const rect = g.querySelector("rect");
-    rect.setAttribute("x", box.x - pad);
-    rect.setAttribute("y", box.y);
-    rect.setAttribute("width", box.width + pad * 2);
-    rect.setAttribute("height", box.height);
-  });
+  labels.innerHTML = cityLabels;
 
   renderOverlay();
 
@@ -262,10 +245,10 @@ function renderOverlay() {
   const r = glyphWidth(cityTier(c)) + 7;
   const size = labelSize();
   const ring = c.id === ui.selectedCityId ? "" :
-    `<circle class="hover-ring" cx="${p.x}" cy="${p.y}" r="${r}" fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="3 2"/>`;
+    `<circle class="hover-ring" cx="${p.x}" cy="${p.y}" r="${r}" fill="none" stroke="var(--map-label)" stroke-width="1.5" stroke-dasharray="3 2"/>`;
   const badge = t("map.troopBadge", { count: (c.troops / 1000).toFixed(1) });
   overlay.innerHTML = `${ring}
-    <g class="map-badge" transform="translate(${p.x} ${p.y + r + size * 0.2})">
+    <g class="map-badge" transform="translate(${p.x + r + size * 1.4} ${p.y - r - size})">
       <rect rx="2"/>
       <text text-anchor="middle" y="${size}" font-size="${size}">${escapeHtml(badge)}</text>
     </g>`;

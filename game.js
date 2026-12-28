@@ -293,7 +293,7 @@ function renderDrawer() {
     <div class="eyebrow">${h(t("city.details"))}</div>
     <div class="city-head">
       <div class="city-icon">
-        <svg viewBox="-32 -40 64 56" width="64" height="56" aria-hidden="true">${cityGlyph(0, 2, tier, color, 1.2)}</svg>
+        <svg viewBox="-24 -34 48 52" width="52" height="56" aria-hidden="true">${cityGlyph(2, 2, tier, color, 1.2)}</svg>
         ${troopBadge(city.troops)}
       </div>
       <div>

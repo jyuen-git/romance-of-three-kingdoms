@@ -10,7 +10,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 
 ## Current State
 - Prototype with 5 warlords, 50 officers, 20 major cities
-- Ink-on-parchment UI: Title/Setup screen, top bar, SVG map with pan and zoom, right drawer with tabs, collapsible Chronicle
+- Ink-on-parchment UI: Title/Setup screen, top bar, relief map with pan and zoom, right drawer with tabs, collapsible Chronicle
 - English and Traditional Chinese (`en`, `zh-Hant`); the Chinese title is 三國演義
 - One game action, Develop: 100 gold, +5 agriculture (cap 100), population ×1.02, turn +1; the year increases when the turn is a multiple of 4
 - Pure HTML + CSS + JavaScript (no framework, no build step)
@@ -41,7 +41,8 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `index.html` — Title/Setup screen and HUD markup
 - `styles.css` — design tokens (`:root`) and layout
 - `game.js` — world data, game actions and `render()`
-- `map-data.js` — city positions keyed by city id, coastline, rivers, terrain and map labels
+- `map-data.js` — city positions keyed by city id, coastline, rivers, mountain ranges and plains
+- `map-art.js` — generates the relief terrain and territory borders from `map-data.js`
 - `map.js` — SVG map layers, selection, pan and zoom
 - `graphics.js` — SVG city glyphs and officer portraits
 - `i18n.js` — `LOCALES` list and `t(key, vars)` with English fallback
@@ -56,7 +57,7 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - Every user-visible string lives in the locale files. Use named placeholders such as `{city}`.
 - After changing a locale file, run `node tools/locales.js` and commit the updated `locales/fallback.js`.
 - Keep Traditional Chinese text at 13 px or larger.
-- Take colors and fonts from the tokens in `styles.css`.
+- Take colors and fonts from the tokens in `styles.css`. Map colors use the `--map-*` tokens.
 
 ## Data Structures (current)
 - Faction: id, color, capital, ruler

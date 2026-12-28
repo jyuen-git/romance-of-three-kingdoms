@@ -11,30 +11,37 @@ function escapeHtml(value) {
 }
 
 function glyphWidth(tier, scale = 1) {
-  return { capital: 13, regional: 10, town: 7.5 }[tier] * scale;
+  return { capital: 15, regional: 13, town: 11 }[tier] * scale;
 }
 
-// Wall silhouette, faction roof (one for regional, two for capital) and pennant.
+// Isometric walled compound with a hall inside and a faction banner on a pole.
+// Regional cities add a second hall roof; capitals add a third.
 function cityGlyph(x, y, tier, color, scale = 1) {
-  const w = glyphWidth(tier, scale);
-  const h = { capital: 9, regional: 7.5, town: 6 }[tier] * scale;
-  const top = -h * 0.2;
-  const tooth = h * 0.25;
-  const step = w * 0.33;
-  const merlon = `l${step},0 l0,${-tooth} l${step},0 l0,${tooth}`;
-  const wall = `M${-w},${top} ${merlon} l${w * 0.01},0 ${merlon} l${w * 0.01},0 ${merlon} L${w},${top}`;
-  const roof = (rw, ry, peak) =>
-    `<path d="M${-rw},${ry} Q0,${peak} ${rw},${ry} Z" fill="${color}" stroke="var(--ink)" stroke-width="1.1"/>`;
-  const px = w * 0.75;
-  const py = -h * (tier === "capital" ? 3.1 : 2.3);
-  return `<g transform="translate(${x} ${y})">
-    <rect x="${-w}" y="${top}" width="${w * 2}" height="${h * 1.2}" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.4"/>
-    <path d="${wall}" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.2"/>
-    ${tier !== "town" ? roof(w * 0.7, -h * 0.45, -h * 1.35) : ""}
-    ${tier === "capital" ? roof(w * 0.45, -h * 1.15, -h * 1.95) : ""}
-    <path d="M${-w * 0.22},${h} L${-w * 0.22},${h * 0.45} Q0,${h * 0.05} ${w * 0.22},${h * 0.45} L${w * 0.22},${h} Z" fill="var(--ink)"/>
-    <line x1="${px}" y1="${top}" x2="${px}" y2="${py}" stroke="var(--ink)" stroke-width="1.2"/>
-    <path d="M${px},${py} l${w * 0.9},${h * 0.32} l${-w * 0.9},${h * 0.32} Z" fill="${color}" stroke="var(--ink)" stroke-width="0.8"/>
+  const w = glyphWidth(tier);
+  const d = w * 0.55;
+  const wall = 3;
+  const halls = { capital: 3, regional: 2, town: 1 }[tier];
+  const roof = tier === "capital" ? "var(--map-roof-capital)" : "var(--map-roof)";
+  const iso = (cx, cy, rw) => `M${cx},${cy - rw * 0.55} L${cx + rw},${cy} L${cx},${cy + rw * 0.55} L${cx - rw},${cy} Z`;
+  const hall = (cx, cy, hw) => `
+    <path d="M${cx - hw},${cy} L${cx},${cy + hw * 0.55} L${cx + hw},${cy} L${cx + hw},${cy - 3} L${cx},${cy - 3 + hw * 0.55} L${cx - hw},${cy - 3} Z" fill="var(--map-wall-dark)" stroke="var(--map-outline)" stroke-width="0.6"/>
+    <path d="M${cx - hw - 1},${cy - 3} L${cx},${cy - 3 - hw * 0.6} L${cx + hw + 1},${cy - 3} L${cx},${cy - 3 + hw * 0.6} Z" fill="${roof}" stroke="var(--map-outline)" stroke-width="0.6"/>
+    <path d="M${cx - hw * 0.6},${cy - 3} L${cx},${cy - 6 - hw * 0.2} L${cx + hw * 0.6},${cy - 3}" fill="${roof}" stroke="var(--map-outline)" stroke-width="0.6"/>`;
+  const layout = {
+    1: [[0, 1, w * 0.5]],
+    2: [[-w * 0.25, -1, w * 0.38], [w * 0.3, 2.5, w * 0.34]],
+    3: [[0, -2.5, w * 0.42], [-w * 0.42, 2, w * 0.3], [w * 0.42, 2, w * 0.3]]
+  }[halls];
+  const px = -w * 0.85, top = -w - 10;
+  return `<g transform="translate(${x} ${y}) scale(${scale})">
+    <path d="M${-w},0 L0,${d} L${w},0 L${w},${wall} L0,${d + wall} L${-w},${wall} Z" fill="var(--map-wall-dark)" stroke="var(--map-outline)" stroke-width="0.8"/>
+    <path d="${iso(0, 0, w)}" fill="var(--map-wall)" stroke="var(--map-outline)" stroke-width="0.8"/>
+    <path d="${iso(0, 0, w * 0.78)}" fill="var(--map-yard)"/>
+    ${layout.map(([hx, hy, hw]) => hall(hx, hy, hw)).join("")}
+    <line x1="${px}" y1="2" x2="${px}" y2="${top}" stroke="var(--map-outline)" stroke-width="2.2"/>
+    <line x1="${px}" y1="2" x2="${px}" y2="${top}" stroke="var(--map-pole)" stroke-width="1"/>
+    <path class="banner" d="M${px},${top + 1} q4,-2.5 8,0 t8,0 l0,8 q-4,2.5 -8,0 t-8,0 Z" fill="${color}" stroke="var(--map-banner-edge)" stroke-width="1"/>
+    <path d="M${px + 2},${top + 5} q3,-1.5 6,0 t6,0" fill="none" stroke="var(--map-banner-edge)" stroke-width="0.7" opacity="0.7"/>
   </g>`;
 }
 

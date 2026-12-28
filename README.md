@@ -9,7 +9,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - 10 officers per faction (50 total)
 - 20 major cities
 - Ink-on-parchment interface with a Title/Setup screen and a game HUD
-- Interactive SVG map with pan and zoom, tiered city glyphs and roads
+- Interactive relief map with pan and zoom, territory borders, roads and bannered city markers
 - City details drawer with Domestic, Military, Personnel and Diplomacy tabs, officer cards and a collapsible Chronicle
 - English and Traditional Chinese (`en`, `zh-Hant`)
 - Develop City action: costs 100 gold, adds 5 agriculture (up to 100), grows population by 2% and advances the turn
@@ -29,6 +29,7 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `styles.css` — design tokens and layout
 - `game.js` — world data, game rules and rendering
 - `map-data.js` — city positions, coastline, rivers and terrain
+- `map-art.js` — generates the relief terrain and territory borders
 - `map.js` — map drawing, city selection, pan and zoom
 - `graphics.js` — SVG city glyphs and officer portraits
 - `i18n.js` — language list and the `t(key, vars)` lookup
