@@ -6,8 +6,9 @@ const ZOOM_STEP = 1.4;
 const HIT_RADIUS = 26;
 const HIT_RADIUS_PX = 22;
 const DRAG_THRESHOLD = 5;
-const LABEL_SIDES = ["below", "left", "right", "above"];
-const LABEL_OFFSETS = [0, 10, 20, 32];
+const LABEL_SIDES = ["below", "left", "right", "above", "below-left", "below-right", "above-left", "above-right"];
+const LABEL_OFFSETS = [0, 6, 12, 18, 26, 36];
+const LABEL_GAP_MAX = 28;
 
 let mapDrag = null;
 let hoveredCityId = null;
@@ -300,7 +301,7 @@ function labelAnchor(side, p, w, fs, extra = 0) {
 }
 
 function labelPlacements(preferred) {
-  const sides = [preferred, ...LABEL_SIDES.filter(side => side !== preferred), "below-left", "below-right", "above-left", "above-right"];
+  const sides = [preferred, ...LABEL_SIDES.filter(side => side !== preferred)];
   const placements = [];
   for (const extra of LABEL_OFFSETS) {
     for (const side of sides) placements.push({ side, extra });
@@ -308,8 +309,23 @@ function labelPlacements(preferred) {
   return placements;
 }
 
+function hideCrowdedLabels() {
+  return stackedLayout();
+}
+
 function boxesOverlap(a, b, gap) {
   return a.left < b.right + gap && a.right > b.left - gap && a.top < b.bottom + gap && a.bottom > b.top - gap;
+}
+
+function boxGap(a, b) {
+  const gapX = Math.max(0, a.left - b.right, b.left - a.right);
+  const gapY = Math.max(0, a.top - b.bottom, b.top - a.bottom);
+  return Math.hypot(gapX, gapY);
+}
+
+function labelBox(group) {
+  const box = group.querySelector("text").getBoundingClientRect();
+  return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
 }
 
 function applyLabelSide(group, city, side, size, extra = 0) {
@@ -341,123 +357,129 @@ function cityAtPoint(clientX, clientY) {
   return best;
 }
 
-function labelHits(box, cityId, placed, markers) {
-  if (placed.some(other => other.id !== cityId && boxesOverlap(box, other.box, 2))) return true;
-  const pad = 6;
-  if (markers.some(marker => marker.id !== cityId && marker.box && boxesOverlap(box, marker.box, pad))) return true;
-  const cx = (box.left + box.right) / 2;
-  const cy = (box.top + box.bottom) / 2;
-  const claimed = cityAtPoint(cx, cy);
-  if (claimed && claimed !== cityId) return true;
+function labelFits(box, cityId, markers, placed, maxGap, mapBox, belong) {
+  if (box.left < mapBox.left + 1 || box.right > mapBox.right - 1 || box.top < mapBox.top + 1 || box.bottom > mapBox.bottom - 1) return false;
+  if (placed.some(other => other.id !== cityId && other.box && boxesOverlap(box, other.box, 2))) return false;
+  if (markers.some(marker => marker.id !== cityId && marker.box && boxesOverlap(box, marker.box, 2))) return false;
+  const own = markers.find(marker => marker.id === cityId);
+  if (!own || !own.box || boxesOverlap(box, own.box, 1) || boxGap(box, own.box) > maxGap) return false;
+  if (!belong) return true;
+  const ownGap = boxGap(box, own.box);
+  return !markers.some(marker => marker.id !== cityId && marker.box && boxGap(box, marker.box) + 2 < ownGap);
+}
+
+function moveLabelBox(group, left, top) {
   const ctm = mapSvg().getScreenCTM();
-  if (!ctm) return false;
-  for (const c of cities) {
-    if (c.id === cityId) continue;
-    const p = CITY_POSITIONS[c.id];
-    const r = hitRadius(c.id) * ctm.a;
-    const mx = ctm.e + p.x * ctm.a;
-    const my = ctm.f + p.y * ctm.d;
-    const nearestX = clamp(mx, box.left, box.right);
-    const nearestY = clamp(my, box.top, box.bottom);
-    if (Math.hypot(mx - nearestX, my - nearestY) < r) return true;
+  const text = group.querySelector("text");
+  group.removeAttribute("visibility");
+  text.setAttribute("text-anchor", "start");
+  let box = labelBox(group);
+  for (let i = 0; i < 3; i++) {
+    const dx = left - box.left;
+    const dy = top - box.top;
+    if (Math.abs(dx) < 0.4 && Math.abs(dy) < 0.4) break;
+    const origin = new DOMPoint(0, 0).matrixTransform(ctm.inverse());
+    const shifted = new DOMPoint(dx, dy).matrixTransform(ctm.inverse());
+    text.setAttribute("x", Number(text.getAttribute("x")) + (shifted.x - origin.x));
+    text.setAttribute("y", Number(text.getAttribute("y")) + (shifted.y - origin.y));
+    box = labelBox(group);
   }
+  return box;
+}
+
+function localCandidates(slot, markers, placed, maxGap, mapBox, belong) {
+  slot.group.removeAttribute("visibility");
+  const sample = labelBox(slot.group);
+  const w = sample.right - sample.left;
+  const h = sample.bottom - sample.top;
+  const own = markers.find(marker => marker.id === slot.id).box;
+  const found = [];
+  for (let top = own.top - maxGap - h; top <= own.bottom + maxGap; top += 2) {
+    for (let left = own.left - maxGap - w; left <= own.right + maxGap; left += 2) {
+      const box = { left, top, right: left + w, bottom: top + h };
+      if (!labelFits(box, slot.id, markers, placed, maxGap, mapBox, belong)) continue;
+      const gap = boxGap(box, own);
+      const cx = (own.left + own.right) / 2;
+      const cy = (own.top + own.bottom) / 2;
+      found.push({ left, top, score: gap * 10 + Math.hypot(left + w / 2 - cx, top + h / 2 - cy) });
+    }
+  }
+  found.sort((a, b) => a.score - b.score);
+  return found;
+}
+
+function placeLabelLocally(slot, markers, placed, maxGap, mapBox, belong) {
+  for (const candidate of localCandidates(slot, markers, placed, maxGap, mapBox, belong)) {
+    const box = moveLabelBox(slot.group, candidate.left, candidate.top);
+    if (!labelFits(box, slot.id, markers, placed, maxGap + 1, mapBox, belong)) continue;
+    slot.box = box;
+    return true;
+  }
+  slot.group.setAttribute("visibility", "hidden");
+  slot.box = null;
   return false;
+}
+
+function placeLabel(slot, size, markers, placed, maxGap, mapBox, belong) {
+  slot.group.removeAttribute("visibility");
+  for (const placement of labelPlacements(slot.preferred)) {
+    applyLabelSide(slot.group, slot.city, placement.side, size, placement.extra);
+    const box = labelBox(slot.group);
+    if (!labelFits(box, slot.id, markers, placed, maxGap, mapBox, belong)) continue;
+    slot.box = box;
+    return true;
+  }
+  return placeLabelLocally(slot, markers, placed, maxGap, mapBox, belong);
 }
 
 function layoutLabels(size) {
-  const labels = [...document.querySelectorAll("#layer-labels .city-label")];
+  const mapBox = mapSvg().getBoundingClientRect();
   const markers = cities.map(c => ({ id: c.id, box: markerBox(c.id) }));
-  const items = labels.map(group => {
+  const slots = [...document.querySelectorAll("#layer-labels .city-label")].map(group => {
     const city = getCity(group.dataset.label);
-    const selected = city.id === ui.selectedCityId ? 0 : 1;
-    const mine = city.owner === playerFaction ? 0 : 1;
-    return { group, city, rank: selected * 100 + mine * 10 + (3 - city.importance) };
+    return {
+      id: city.id,
+      group,
+      city,
+      preferred: CITY_POSITIONS[city.id].label,
+      selected: city.id === ui.selectedCityId,
+      box: null
+    };
+  }).sort((a, b) => {
+    if (a.selected !== b.selected) return a.selected ? -1 : 1;
+    return b.city.importance - a.city.importance;
   });
 
   const placed = [];
-  const pending = [];
-  for (const item of items) {
-    const preferred = CITY_POSITIONS[item.city.id].label;
-    applyLabelSide(item.group, item.city, preferred, size);
-    item.group.removeAttribute("visibility");
-    const box = item.group.getBoundingClientRect();
-    placed.push({ id: item.city.id, box, group: item.group, item, preferred });
-  }
-
-  for (const slot of placed) {
-    const others = placed.filter(other => other.id !== slot.id);
-    if (labelHits(slot.box, slot.id, others, markers)) pending.push(slot);
-  }
-
-  pending.sort((a, b) => a.item.rank - b.item.rank);
-  for (const slot of pending) {
+  const hide = hideCrowdedLabels();
+  for (const slot of slots) {
+    if (placeLabel(slot, size, markers, placed, LABEL_GAP_MAX, mapBox, true)) {
+      placed.push(slot);
+      continue;
+    }
     let kept = false;
-    for (const placement of labelPlacements(slot.preferred)) {
-      applyLabelSide(slot.group, slot.item.city, placement.side, size, placement.extra);
-      const box = slot.group.getBoundingClientRect();
-      const others = placed.filter(other => other.id !== slot.id && other.group.getAttribute("visibility") !== "hidden");
-      if (!labelHits(box, slot.id, others, markers)) {
-        slot.box = box;
-        kept = true;
-        break;
+    if (slot.selected || !hide) {
+      // A nearby name may sit between close cities, but it still may not cover a marker.
+      kept = placeLabel(slot, size, markers, placed, LABEL_GAP_MAX, mapBox, false)
+        || placeLabel(slot, size, markers, placed, LABEL_GAP_MAX + 12, mapBox, false);
+    }
+    if (!kept && slot.selected && hide) {
+      kept = placeLabelLocally(slot, markers, [], LABEL_GAP_MAX, mapBox, false);
+      if (kept) {
+        for (const other of placed) {
+          if (other.box && boxesOverlap(slot.box, other.box, 2)) {
+            other.group.setAttribute("visibility", "hidden");
+            other.box = null;
+          }
+        }
       }
     }
     if (!kept) {
-      if (slot.id === ui.selectedCityId) {
-        applyLabelSide(slot.group, slot.item.city, slot.preferred, size);
-        slot.box = slot.group.getBoundingClientRect();
-      } else {
-        slot.group.setAttribute("visibility", "hidden");
-      }
+      slot.group.setAttribute("visibility", "hidden");
+      slot.box = null;
     }
+    placed.push(slot);
   }
-
-  for (const slot of placed.filter(item => item.group.getAttribute("visibility") === "hidden")) {
-    if (tryPlaceLabel(slot, size, markers, placed)) continue;
-    const neighbors = placed
-      .filter(other => other.id !== slot.id && other.group.getAttribute("visibility") !== "hidden")
-      .sort((a, b) => {
-        const pa = CITY_POSITIONS[a.id], pb = CITY_POSITIONS[b.id], p = CITY_POSITIONS[slot.id];
-        return Math.hypot(pa.x - p.x, pa.y - p.y) - Math.hypot(pb.x - p.x, pb.y - p.y);
-      })
-      .slice(0, 3);
-    let rescued = false;
-    for (const neighbor of neighbors) {
-      const text = neighbor.group.querySelector("text");
-      const saved = { x: text.getAttribute("x"), y: text.getAttribute("y"), anchor: text.getAttribute("text-anchor"), box: neighbor.box };
-      for (const side of LABEL_SIDES) {
-        applyLabelSide(neighbor.group, getCity(neighbor.id), side, size, 0);
-        neighbor.box = neighbor.group.getBoundingClientRect();
-        const neighborOthers = placed.filter(other => other.id !== neighbor.id && other.id !== slot.id && other.group.getAttribute("visibility") !== "hidden");
-        if (labelHits(neighbor.box, neighbor.id, neighborOthers, markers)) continue;
-        if (tryPlaceLabel(slot, size, markers, placed)) {
-          rescued = true;
-          break;
-        }
-      }
-      if (rescued) break;
-      text.setAttribute("x", saved.x);
-      text.setAttribute("y", saved.y);
-      text.setAttribute("text-anchor", saved.anchor);
-      neighbor.box = saved.box;
-    }
-    if (!rescued) slot.group.setAttribute("visibility", "hidden");
-  }
-}
-
-function tryPlaceLabel(slot, size, markers, placed) {
-  slot.group.removeAttribute("visibility");
-  for (const placement of labelPlacements(slot.preferred)) {
-    applyLabelSide(slot.group, slot.item.city, placement.side, size, placement.extra);
-    const box = slot.group.getBoundingClientRect();
-    const others = placed.filter(other => other.id !== slot.id && other.group.getAttribute("visibility") !== "hidden");
-    if (!labelHits(box, slot.id, others, markers)) {
-      slot.box = box;
-      return true;
-    }
-  }
-  slot.group.setAttribute("visibility", "hidden");
-  return false;
 }
 
 function renderMap() {
@@ -470,7 +492,11 @@ function renderMap() {
   document.getElementById("zoom-in").disabled = k >= ZOOM_MAX;
   document.getElementById("zoom-out").disabled = k <= ZOOM_MIN;
   const hint = document.querySelector(".map-hint");
-  if (hint) hint.textContent = t(stackedLayout() ? "map.hintNarrow" : "map.hint");
+  if (hint) {
+    hint.textContent = stackedLayout()
+      ? t(ui.camera.k > ZOOM_MIN ? "map.hintNarrowZoomed" : "map.hintNarrow")
+      : t("map.hint");
+  }
 
   // Draw every road edge first so crossing roads join cleanly.
   const roadPaths = roads.map(([a, b], i) => {
