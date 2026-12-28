@@ -585,10 +585,21 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
       min-height: 0;
       padding: 6px 8px;
     }
+    .status { flex-wrap: nowrap; gap: 2px 6px; }
+    .status > * { flex: none; white-space: nowrap; }
     .top-actions, .top-bar .player-info { display: none; }
     .game-body { grid-area: map; min-height: 0; }
     .chronicle-latest { grid-area: latest; -webkit-line-clamp: 2; line-clamp: 2; }
-    .city-quick { grid-area: city; align-content: start; overflow: auto; }
+    .city-quick {
+      grid-area: city;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      align-content: stretch;
+    }
+    .city-quick-main { flex: 1 1 auto; min-height: 0; }
+    .city-quick .primary { flex: none; margin-top: auto; }
     .game-nav {
       grid-area: nav;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -690,6 +701,24 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .title-subtitle { display: none; }
   .faction-btn { min-height: 48px; }
   .chronicle-latest { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+
+/* Short sideways phones, such as 750×340: keep Develop above the nav. */
+@media (max-width: 1000px) and (orientation: landscape) and (max-height: 400px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: landscape) and (max-height: 400px) {
+  .top-bar { padding: 4px 8px; }
+  .chronicle-latest {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .city-quick { padding: 6px; gap: 4px; }
+  .city-details-open { min-height: 44px; }
 }
 
 /* Very small windows, or enlarged text: allow the page to scroll instead of clipping. */
