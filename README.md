@@ -5,7 +5,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 **Live site:** https://jyuen-git.github.io/romance-of-three-kingdoms/
 
 ## Current scope
-- Starts in autumn 201, with Liu Bei at Xinye
+- Starts in month 7 of 201, with Liu Bei at Xinye
 - 8 warlords (Cao Cao, Liu Bei, Sun Quan, Yuan Shao, Liu Biao, Liu Zhang, Zhang Lu, Ma Teng)
 - 71 officers, including 5 free officers; some later officers appear in a set year
 - 20 cities with ownership, values and positions based on the situation around 201
@@ -13,9 +13,10 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - Interactive relief map with pan and zoom, territory borders, roads and bannered city markers
 - City details drawer with Domestic, Military, Personnel and Diplomacy tabs, officer cards and a collapsible Chronicle
 - English and Traditional Chinese (`en`, `zh-Hant`)
-- Develop City action: costs 100 gold, adds 5 agriculture (up to 100), grows population by 2% and advances the turn by one season
+- Develop: costs 100 gold, adds 3 agriculture (up to 100), once per city each month; it does not advance the turn
+- End Turn: advances one month, pays 5 gold per Commerce, takes 10 gold per 1,000 soldiers, and grows player-city population by 0.5%
 
-Only Liu Bei is playable for now. Military, Diplomacy, End Turn and saves are placeholders.
+Only Liu Bei is playable for now. Military, Diplomacy and saves are placeholders.
 
 ## Goals
 - Real map with basic graphics for cities, officers, and game menu

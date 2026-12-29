@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Romance of the Three Kingdoms - Prototype</title>
-  <meta name="app-version" content="c79da17f68">
+  <meta name="app-version" content="9400ee4a64">
   <script>
     // Reload once when this page came from a stale browser cache.
     // tools/version.js writes the app-version above and version.json.
@@ -47,7 +47,7 @@
     })();
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=8c62e759ba">
+  <link rel="stylesheet" href="styles.css?v=692eb93307">
 </head>
 <body>
   <main id="title-screen" class="screen title-screen" hidden>
@@ -94,35 +94,36 @@
       </section>
 
       <aside id="drawer" class="drawer">
-        <div class="sheet-header">
-          <h2 id="sheet-title"></h2>
-          <button type="button" id="sheet-close" class="icon-btn sheet-close" data-i18n-label="sheet.close">×</button>
-        </div>
-        <section id="city-details" class="card city-details"></section>
+        <div id="drawer-body" class="drawer-body">
+          <div class="sheet-header">
+            <h2 id="sheet-title"></h2>
+            <button type="button" id="sheet-close" class="icon-btn sheet-close" data-i18n-label="sheet.close">×</button>
+          </div>
+          <section id="city-details" class="card city-details"></section>
 
-        <div id="tabs" class="tabs" role="tablist">
-          <button type="button" role="tab" id="tab-domestic" data-tab="domestic" aria-controls="panel-domestic" data-i18n="tab.domestic"></button>
-          <button type="button" role="tab" id="tab-military" data-tab="military" aria-controls="panel-military" data-i18n="tab.military"></button>
-          <button type="button" role="tab" id="tab-personnel" data-tab="personnel" aria-controls="panel-personnel" data-i18n="tab.personnel"></button>
-          <button type="button" role="tab" id="tab-diplomacy" data-tab="diplomacy" aria-controls="panel-diplomacy" data-i18n="tab.diplomacy"></button>
-        </div>
+          <div id="tabs" class="tabs" role="tablist">
+            <button type="button" role="tab" id="tab-domestic" data-tab="domestic" aria-controls="panel-domestic" data-i18n="tab.domestic"></button>
+            <button type="button" role="tab" id="tab-military" data-tab="military" aria-controls="panel-military" data-i18n="tab.military"></button>
+            <button type="button" role="tab" id="tab-personnel" data-tab="personnel" aria-controls="panel-personnel" data-i18n="tab.personnel"></button>
+            <button type="button" role="tab" id="tab-diplomacy" data-tab="diplomacy" aria-controls="panel-diplomacy" data-i18n="tab.diplomacy"></button>
+          </div>
 
-        <div id="panel-domestic" class="tab-panel" role="tabpanel" aria-labelledby="tab-domestic">
-          <button type="button" id="develop" class="primary wide" data-i18n="action.develop"></button>
-          <p id="develop-note" class="muted"></p>
-          <select id="city-select" hidden aria-hidden="true" tabindex="-1"></select>
-          <h3 class="section-title" data-i18n="city.yours"></h3>
-          <div id="cities" class="stack"></div>
+          <div id="panel-domestic" class="tab-panel" role="tabpanel" aria-labelledby="tab-domestic">
+            <button type="button" id="develop" class="primary wide" data-i18n="action.develop" aria-describedby="develop-note"></button>
+            <p id="develop-note" class="muted"></p>
+            <select id="city-select" hidden aria-hidden="true" tabindex="-1"></select>
+            <h3 class="section-title" data-i18n="city.yours"></h3>
+            <div id="cities" class="stack"></div>
+          </div>
+          <div id="panel-military" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-military" hidden></div>
+          <div id="panel-personnel" class="tab-panel" role="tabpanel" aria-labelledby="tab-personnel" hidden>
+            <div id="officers" class="stack"></div>
+          </div>
+          <div id="panel-diplomacy" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-diplomacy" hidden></div>
         </div>
-        <div id="panel-military" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-military" hidden></div>
-        <div id="panel-personnel" class="tab-panel" role="tabpanel" aria-labelledby="tab-personnel" hidden>
-          <div id="officers" class="stack"></div>
-        </div>
-        <div id="panel-diplomacy" class="tab-panel placeholder" role="tabpanel" aria-labelledby="tab-diplomacy" hidden></div>
 
         <div class="drawer-footer">
-          <button type="button" id="end-turn" class="dark wide" data-i18n="action.endTurn" aria-describedby="end-turn-note" disabled></button>
-          <p id="end-turn-note" class="muted" data-i18n="action.endTurnNote"></p>
+          <button type="button" id="end-turn" class="dark wide" data-i18n="action.endTurn"></button>
         </div>
       </aside>
     </div>
@@ -138,17 +139,23 @@
         <button type="button" id="city-details-open" class="city-details-open" data-i18n="city.details"></button>
         <p id="city-quick-stats" class="muted num"></p>
       </div>
-      <button type="button" id="develop-quick" class="primary">
-        <span class="develop-label" data-i18n="action.develop"></span>
-        <span id="develop-quick-note" class="develop-sub"></span>
-      </button>
+      <div class="city-quick-actions">
+        <button type="button" id="develop-quick" class="primary">
+          <span class="develop-label" data-i18n="action.develop"></span>
+          <span id="develop-quick-note" class="develop-sub"></span>
+        </button>
+        <button type="button" id="end-turn-quick" class="dark" data-i18n="action.endTurn"></button>
+      </div>
     </div>
 
     <div id="city-rail" class="city-rail">
-      <button type="button" id="develop-rail" class="primary wide">
-        <span class="develop-label" data-i18n="action.develop"></span>
-        <span id="develop-rail-note" class="develop-sub"></span>
-      </button>
+      <div id="city-rail-actions" class="city-rail-actions">
+        <button type="button" id="develop-rail" class="primary">
+          <span class="develop-label" data-i18n="action.develop"></span>
+          <span id="develop-rail-note" class="develop-sub"></span>
+        </button>
+        <button type="button" id="end-turn-rail" class="dark" data-i18n="action.endTurn"></button>
+      </div>
     </div>
 
     <nav id="game-nav" class="game-nav" data-i18n-label="hud.nav">
@@ -191,12 +198,12 @@
     </div>
   </dialog>
 
-  <script src="locales/fallback.js?v=a68475c637"></script>
+  <script src="locales/fallback.js?v=a76146bac8"></script>
   <script src="i18n.js?v=6d98c54707"></script>
   <script src="map-data.js?v=829f38b931"></script>
   <script src="map-art.js?v=1acf735a06"></script>
   <script src="graphics.js?v=7454294933"></script>
   <script src="map.js?v=61cd29130f"></script>
-  <script src="game.js?v=f7a2765d4a"></script>
+  <script src="game.js?v=06bf53755e"></script>
 </body>
 </html>
