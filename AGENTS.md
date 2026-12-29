@@ -70,10 +70,13 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`. City ids stay stable when a display name changes; `beiping` is shown as Ji 薊
 - Roads are the union of both directions of the neighbor lists
 - UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction }`
+- Game state: `gameState { year, month, turn, gold, actedCities }`
 - Player starts as Liu Bei at Xinye in month 7 of 201
 
 ## Open Questions
 - Whether to add Politics and Charm officer stats
+
+## Decisions
 - Develop and turns are decided: only End Turn advances the turn.
 
 ## Next Suggested Steps

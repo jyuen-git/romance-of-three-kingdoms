@@ -146,6 +146,10 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
   background: var(--parchment-deep);
   border-left: 1px solid var(--line);
 }
+.drawer-body {
+  display: flex; flex-direction: column; gap: var(--sp-3);
+  min-width: 0;
+}
 .drawer-footer {
   position: sticky; bottom: calc(-1 * var(--sp-3)); margin: auto calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3));
   padding: var(--sp-2) var(--sp-3); display: grid; gap: var(--sp-1);
@@ -292,7 +296,21 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .map-area { display: flex; flex-direction: column; min-height: 0; container-type: size; }
   .map-frame { display: flex; justify-content: center; min-height: 0; }
   #map { width: min(100cqw, (100cqh - 96px) * 10 / 7); margin: 0 auto; }
-  .drawer { overflow-y: auto; }
+  .drawer { overflow: hidden; min-height: 0; }
+  .drawer-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .drawer-footer {
+    position: static;
+    flex: none;
+    margin: 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3));
+  }
+  .chronicle { flex: none; }
+  .log { height: 56px; max-height: 56px; }
+  .city-details { padding: var(--sp-2); }
+  .city-head { margin: 0 0 var(--sp-1); }
+  .city-name { font-size: 20px; }
+  .stat-row { padding: 1px 0; }
+  .stat-row .bar { margin: 1px 0; }
+  .stat-row dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 @media (min-width: 1001px) and (max-height: 740px) and (pointer: fine),
@@ -300,12 +318,14 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
        (min-width: 1501px) and (max-height: 740px) {
   .game-screen { height: auto; min-height: calc(100dvh - 24px); }
   .drawer { overflow: visible; }
+  .drawer-body { flex: none; overflow: visible; }
   .drawer-footer { position: static; margin-top: var(--sp-2); }
   .city-details { padding: var(--sp-2); }
   .city-head { margin: 0 0 var(--sp-1); }
   .city-name { font-size: 20px; }
   .stat-row { padding: 1px 0; }
   .chronicle { position: sticky; bottom: 0; }
+  .log { height: auto; max-height: 120px; }
 }
 
 @media (pointer: coarse) {
@@ -537,16 +557,21 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   }
   html.sheet-open .drawer { display: flex; flex-direction: column; }
   /* Scroll the sheet body so officer cards cannot slide under the header or footer. */
-  html.sheet-open .drawer > .tab-panel,
-  html.sheet-open .drawer > #city-details,
-  html.sheet-open .drawer > #log {
+  html.sheet-open .drawer-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  html.sheet-open .drawer-body > .tab-panel,
+  html.sheet-open .drawer-body > #city-details,
+  html.sheet-open .drawer-body > #log {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
   /* Room for the 2px focus outline and 2px offset; negative margin keeps the layout. */
-  html.sheet-open .drawer > .tab-panel:not(.placeholder) {
+  html.sheet-open .drawer-body > .tab-panel:not(.placeholder) {
     padding: 4px;
     margin: -4px;
   }

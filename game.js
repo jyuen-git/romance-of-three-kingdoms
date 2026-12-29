@@ -361,15 +361,15 @@ function placeCityDetails() {
   const details = $("city-details");
   if (cityPanelLayout() && ui.screen === "game") {
     $("city-rail").insertBefore(details, $("city-rail-actions"));
-  } else if (details.parentElement !== $("drawer")) {
-    $("drawer").insertBefore(details, $("tabs"));
+  } else if (details.parentElement !== $("drawer-body")) {
+    $("drawer-body").insertBefore(details, $("tabs"));
   }
 }
 
 function placeChronicleLog() {
   const log = $("log");
   if (oneScreen() && ui.sheet === "chronicle" && ui.screen === "game") {
-    $("drawer").insertBefore(log, $("tabs"));
+    $("drawer-body").insertBefore(log, $("tabs"));
   } else if (log.parentElement !== document.querySelector(".chronicle")) {
     document.querySelector(".chronicle").appendChild(log);
   }
