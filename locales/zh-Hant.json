@@ -89,7 +89,7 @@
   "role.governor": "太守",
   "log.welcome": "歡迎來到三國演義原型。",
   "log.intro": "你扮演劉備。開發城池以壯大勢力。",
-  "log.developed": "已開發{city}。農業 +5，人口略增。金 −100。",
+  "log.developed": "已開發{city}。農業 +{gain}，人口略增。金 −100。",
   "log.notEnoughGold": "金不足（需要 100）。",
   "log.selectOwned": "請選擇你控制的城池。",
   "officer.lb": "劉備",

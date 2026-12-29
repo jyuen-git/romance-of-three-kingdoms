@@ -89,7 +89,7 @@
   "role.governor": "Governor",
   "log.welcome": "Welcome to the Romance of the Three Kingdoms prototype.",
   "log.intro": "You play as Liu Bei. Develop your cities to grow stronger.",
-  "log.developed": "Developed {city}. Agriculture +5, population grew slightly. Gold -100.",
+  "log.developed": "Developed {city}. Agriculture +{gain}, population grew slightly. Gold -100.",
   "log.notEnoughGold": "Not enough gold (need 100).",
   "log.selectOwned": "Select a city you control.",
   "officer.lb": "Liu Bei",

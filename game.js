@@ -228,11 +228,13 @@ function develop(cityId) {
     return { ok: false, messageKey: "log.notEnoughGold", vars: {} };
   }
   gameState.gold -= DEVELOP_COST;
+  const agricultureBefore = city.agriculture;
   city.agriculture = Math.min(100, city.agriculture + 5);
+  const gain = city.agriculture - agricultureBefore;
   city.population = Math.floor(city.population * 1.02);
   gameState.turn += 1;
   if (season() === "spring") gameState.year += 1;
-  return { ok: true, messageKey: "log.developed", vars: { city: city.id } };
+  return { ok: true, messageKey: "log.developed", vars: { city: city.id, gain } };
 }
 
 function newGame() {
