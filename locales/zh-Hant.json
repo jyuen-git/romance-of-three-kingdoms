@@ -51,6 +51,7 @@
   "action.develop": "開發（農業）",
   "action.developCost": "花費 {gold} 金 · 會推進回合",
   "action.notOwned": "僅供查看 — 非所屬城池",
+  "action.notEnoughGold": "金不足 — 需要 {gold} 金",
   "action.endTurn": "結束回合",
   "action.endTurnNote": "結束回合將於後續推出。目前由開發推進回合。",
   "city.details": "城池詳情",
