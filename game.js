@@ -1,5 +1,5 @@
 // Romance of the Three Kingdoms — Prototype
-// 8 warlords, 20 cities, starting in autumn 201.
+// 8 warlords, 20 cities, starting in month 7 of 201.
 // Display names live in locales/*.json, keyed by id.
 
 const factions = {
@@ -137,7 +137,8 @@ const initialOfficers = JSON.stringify(officers);
 
 let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
-let gameState = { year: START_YEAR, turn: 1, gold: 1500 };
+const START_MONTH = 7;
+let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, actedCities: [] };
 let chronicle = []; // newest first: { key, vars }
 let gameInProgress = false; // true after New Game, while this page stays open
 
@@ -157,8 +158,10 @@ let sheetOpener = null;
 let lastLayoutKey = "";
 
 const DEVELOP_COST = 100;
-const SEASONS = ["spring", "summer", "autumn", "winter"];
-const START_SEASON = SEASONS.indexOf("autumn");
+const DEVELOP_GAIN = 3;
+const AGRI_MAX = 100;
+const INCOME_PER_COMMERCE = 5;
+const ARMY_PAY_PER_THOUSAND = 10;
 const TABS = ["domestic", "military", "personnel", "diplomacy"];
 const STATS = ["leadership", "force", "intelligence", "loyalty"];
 
@@ -214,35 +217,84 @@ function officerRole(officer) {
   return "general";
 }
 
-function season() {
-  return SEASONS[(START_SEASON + gameState.turn - 1) % SEASONS.length];
+function cityIncome(city) {
+  return city.commerce * INCOME_PER_COMMERCE;
+}
+
+function cityArmyPay(city) {
+  return Math.floor(city.troops / 1000) * ARMY_PAY_PER_THOUSAND;
+}
+
+function cityActedThisMonth(cityId) {
+  return gameState.actedCities.includes(cityId);
+}
+
+function developBlock(city) {
+  if (!city || city.owner !== playerFaction) return "notOwned";
+  if (city.agriculture >= AGRI_MAX) return "agriMax";
+  if (cityActedThisMonth(city.id)) return "alreadyDeveloped";
+  if (gameState.gold < DEVELOP_COST) return "notEnoughGold";
+  return null;
+}
+
+// Only End Turn advances the calendar. Future actions should not call this.
+function advanceMonth() {
+  gameState.turn += 1;
+  gameState.month += 1;
+  if (gameState.month > 12) {
+    gameState.month = 1;
+    gameState.year += 1;
+  }
 }
 
 // ---------- Actions (change state, return a result, never touch the DOM) ----------
 
 function develop(cityId) {
   const city = getCity(cityId);
-  if (!city || city.owner !== playerFaction) {
+  const block = developBlock(city);
+  if (block === "notOwned") {
     return { ok: false, messageKey: "log.selectOwned", vars: {} };
   }
-  if (gameState.gold < DEVELOP_COST) {
+  if (block === "agriMax") {
+    return { ok: false, messageKey: "log.agriMax", vars: { city: city.id, max: AGRI_MAX } };
+  }
+  if (block === "alreadyDeveloped") {
+    return { ok: false, messageKey: "log.alreadyDeveloped", vars: { city: city.id } };
+  }
+  if (block === "notEnoughGold") {
     return { ok: false, messageKey: "log.notEnoughGold", vars: {} };
   }
   gameState.gold -= DEVELOP_COST;
   const agricultureBefore = city.agriculture;
-  city.agriculture = Math.min(100, city.agriculture + 5);
+  city.agriculture = Math.min(AGRI_MAX, city.agriculture + DEVELOP_GAIN);
   const gain = city.agriculture - agricultureBefore;
-  city.population = Math.floor(city.population * 1.02);
-  gameState.turn += 1;
-  if (season() === "spring") gameState.year += 1;
-  return { ok: true, messageKey: "log.developed", vars: { city: city.id, gain } };
+  gameState.actedCities.push(city.id);
+  return { ok: true, messageKey: "log.developed", vars: { city: city.id, gain, gold: DEVELOP_COST } };
+}
+
+function endTurn() {
+  let income = 0;
+  let pay = 0;
+  for (const city of getPlayerCities()) {
+    income += cityIncome(city);
+    pay += cityArmyPay(city);
+    city.population = city.population + Math.floor(city.population * 5 / 1000);
+  }
+  gameState.gold = Math.max(0, gameState.gold + income - pay);
+  advanceMonth();
+  gameState.actedCities = [];
+  return {
+    ok: true,
+    messageKey: "log.endTurn",
+    vars: { income, pay, year: gameState.year, month: gameState.month }
+  };
 }
 
 function newGame() {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
   playerFaction = "liu";
-  gameState = { year: START_YEAR, turn: 1, gold: 1500 };
+  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, actedCities: [] };
   chronicle = [];
   gameInProgress = true;
   addLog("log.welcome");
@@ -276,6 +328,9 @@ function joinList(items) {
 function logText({ key, vars }) {
   const resolved = { ...vars };
   if (vars.city) resolved.city = cityName(vars.city);
+  for (const field of ["income", "pay", "gold"]) {
+    if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
+  }
   return t(key, resolved);
 }
 
@@ -305,7 +360,7 @@ function syncLayoutChrome() {
 function placeCityDetails() {
   const details = $("city-details");
   if (cityPanelLayout() && ui.screen === "game") {
-    $("city-rail").insertBefore(details, $("develop-rail"));
+    $("city-rail").insertBefore(details, $("city-rail-actions"));
   } else if (details.parentElement !== $("drawer")) {
     $("drawer").insertBefore(details, $("tabs"));
   }
@@ -365,7 +420,7 @@ function renderTitle() {
 
 function renderTopBar() {
   $("status").innerHTML = `
-    <strong class="status-year num">${h(t("hud.yearSeason", { year: gameState.year, season: t(`season.${season()}`) }))}</strong>
+    <strong class="status-year num">${h(t("hud.yearMonth", { year: gameState.year, month: gameState.month }))}</strong>
     <span class="num" id="status-turn">${h(t("hud.turnValue", { turn: gameState.turn }))}</span>
     <span class="num" id="status-gold">${h(t("hud.goldValue", { gold: formatNumber(gameState.gold) }))}</span>
     <span class="status-food">${h(t("hud.foodValue"))}</span>`;
@@ -409,7 +464,8 @@ function renderDrawer() {
       ${statRow("city.agriculture", formatNumber(city.agriculture), city.agriculture)}
       ${statRow("city.commerce", formatNumber(city.commerce), city.commerce)}
       ${statRow("city.troops", formatNumber(city.troops))}
-      ${statRow("city.gold", formatNumber(city.gold))}
+      ${owned ? statRow("city.income", t("city.incomeValue", { gold: formatNumber(cityIncome(city)) })) : ""}
+      ${owned ? statRow("city.armyPay", t("city.armyPayValue", { gold: formatNumber(cityArmyPay(city)) })) : ""}
       ${statRow("city.roads", joinList(roadsOf(city.id).map(id => cityName(id))))}
       ${statRow("city.officersHere", joinList(here.map(o => (o.faction ? officerName(o.id) : t("officer.freeName", { name: officerName(o.id) })))))}
     </dl>`;
@@ -426,19 +482,26 @@ function renderDrawer() {
   }
 
   // Domestic
-  const canAffordDevelop = gameState.gold >= DEVELOP_COST;
-  const developDisabled = !owned || !canAffordDevelop;
-  const developNote = !owned
+  const developBlockReason = developBlock(city);
+  const developDisabled = Boolean(developBlockReason);
+  const developNote = developBlockReason === "notOwned"
     ? t("action.notOwned")
-    : canAffordDevelop
-      ? t("action.developCost", { gold: DEVELOP_COST })
-      : t("action.notEnoughGold", { gold: DEVELOP_COST });
+    : developBlockReason === "agriMax"
+      ? t("action.agriMax", { max: AGRI_MAX })
+      : developBlockReason === "alreadyDeveloped"
+        ? t("action.alreadyDeveloped")
+        : developBlockReason === "notEnoughGold"
+          ? t("action.notEnoughGold", { gold: DEVELOP_COST })
+          : t("action.developCost", { gold: DEVELOP_COST, gain: DEVELOP_GAIN });
   $("develop").disabled = developDisabled;
   $("develop-quick").disabled = developDisabled;
   $("develop-rail").disabled = developDisabled;
   $("develop-note").textContent = developNote;
   $("develop-quick-note").textContent = developNote;
   $("develop-rail-note").textContent = developNote;
+  $("end-turn").disabled = false;
+  $("end-turn-quick").disabled = false;
+  $("end-turn-rail").disabled = false;
   $("city-quick-name").textContent = cityName(city.id);
   $("city-quick-holder").textContent = t("city.holder", { faction: factionName(city.owner) });
   $("city-quick-stats").textContent = t("city.quickStats", {
@@ -612,6 +675,19 @@ function runDevelop(cityId, closeAfter) {
   render();
 }
 
+function runEndTurn(closeAfter, keepFocusId) {
+  const result = endTurn();
+  addLog(result.messageKey, result.vars);
+  if (closeAfter) ui.sheet = null;
+  render();
+  if (closeAfter && sheetOpener && typeof sheetOpener.focus === "function") {
+    sheetOpener.focus();
+    sheetOpener = null;
+  } else if (keepFocusId && $(keepFocusId)) {
+    $(keepFocusId).focus();
+  }
+}
+
 // Kept for anything that still drives the hidden #city-select.
 function developCity() {
   runDevelop($("city-select").value);
@@ -673,6 +749,9 @@ function bindInput() {
   $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId, oneScreen()));
   $("develop-quick").addEventListener("click", () => runDevelop(ui.selectedCityId));
   $("develop-rail").addEventListener("click", () => runDevelop(ui.selectedCityId));
+  $("end-turn").addEventListener("click", () => runEndTurn(oneScreen()));
+  $("end-turn-quick").addEventListener("click", () => runEndTurn(false, "end-turn-quick"));
+  $("end-turn-rail").addEventListener("click", () => runEndTurn(false, "end-turn-rail"));
   $("city-details-open").addEventListener("click", e => openSheet("city", e.currentTarget));
   $("chronicle-latest").addEventListener("click", e => openSheet("chronicle", e.currentTarget));
   $("sheet-close").addEventListener("click", closeSheet);

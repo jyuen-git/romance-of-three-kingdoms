@@ -9,10 +9,10 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 **Repo:** https://github.com/jyuen-git/romance-of-three-kingdoms
 
 ## Current State
-- Prototype starting in autumn 201 with 8 warlords, 71 officers (including 5 free officers) and 20 cities
+- Prototype starting in month 7 of 201 with 8 warlords, 71 officers (including 5 free officers) and 20 cities
 - Ink-on-parchment UI: Title/Setup screen, top bar, relief map with pan and zoom, right drawer with tabs, collapsible Chronicle
 - English and Traditional Chinese (`en`, `zh-Hant`); the Chinese title is 三國演義
-- One game action, Develop: 100 gold, +5 agriculture (cap 100), population ×1.02, turn +1; each turn is one season and the year increases when spring begins
+- Turns are months (12 per year). Only End Turn advances the month: +5 gold per Commerce, −10 gold per 1,000 soldiers (gold floor 0), player-city population +0.5% rounded down. Develop: 100 gold, +3 agriculture (cap 100), once per city per month; it does not advance the turn
 - Pure HTML + CSS + JavaScript (no framework, no build step)
 - Deployed via GitHub Pages from the `main` branch
 
@@ -70,11 +70,11 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`. City ids stay stable when a display name changes; `beiping` is shown as Ji 薊
 - Roads are the union of both directions of the neighbor lists
 - UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction }`
-- Player starts as Liu Bei at Xinye in autumn 201
+- Player starts as Liu Bei at Xinye in month 7 of 201
 
 ## Open Questions
 - Whether to add Politics and Charm officer stats
-- Whether Develop should keep advancing the turn once End Turn becomes a real rule. End Turn is disabled until then.
+- Develop and turns are decided: only End Turn advances the turn.
 
 ## Next Suggested Steps
 - Expand core loop (movement, simple battles)
