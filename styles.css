@@ -485,9 +485,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-2);
-    position: sticky;
-    top: 0;
-    z-index: 1;
+    flex: none;
     padding: 4px 0 8px;
     background: var(--parchment-deep);
   }
@@ -503,14 +501,23 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     width: min(640px, 100%);
     max-height: 75vh;
     max-height: 75dvh;
-    overflow: auto;
+    overflow: hidden;
     overscroll-behavior: contain;
     border: 2px solid var(--ink);
     border-bottom: 0;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     padding: 8px 12px 12px;
   }
-  html.sheet-open .drawer { display: flex; }
+  html.sheet-open .drawer { display: flex; flex-direction: column; }
+  /* Scroll the sheet body so officer cards cannot slide under the header or footer. */
+  html.sheet-open .drawer > .tab-panel,
+  html.sheet-open .drawer > #city-details,
+  html.sheet-open .drawer > #log {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   html.sheet-open .sheet-backdrop {
     display: block;
     position: fixed;
@@ -534,7 +541,11 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     max-height: none;
     padding: 0;
   }
-  .drawer-footer { position: sticky; bottom: 0; }
+  .drawer-footer {
+    position: static;
+    flex: none;
+    margin-top: auto;
+  }
   .menu-extra { display: grid; gap: var(--sp-2); }
   .menu-dialog {
     width: min(420px, calc(100vw - 16px));
@@ -719,6 +730,17 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   }
   .city-quick { padding: 6px; gap: 4px; }
   .city-details-open { min-height: 44px; }
+  /* Keep a full officer card readable between the Personnel header and footer. */
+  html.sheet-open .drawer {
+    gap: 4px;
+    padding: 4px 12px 8px;
+  }
+  html.sheet-open .sheet-header { padding: 0 0 4px; }
+  html.sheet-open .drawer-footer {
+    margin-bottom: -8px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
 }
 
 /* Very small windows, or enlarged text: allow the page to scroll instead of clipping. */
