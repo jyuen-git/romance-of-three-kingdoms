@@ -306,11 +306,13 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .chronicle { flex: none; }
   .log { height: 56px; max-height: 56px; }
   .city-details { padding: var(--sp-2); }
+  .city-details .eyebrow { display: none; }
   .city-head { margin: 0 0 var(--sp-1); }
   .city-name { font-size: 20px; }
   .stat-row { padding: 1px 0; }
   .stat-row .bar { margin: 1px 0; }
-  .stat-row dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer { gap: var(--sp-2); }
+  .drawer-body { gap: var(--sp-2); }
 }
 
 @media (min-width: 1001px) and (max-height: 740px) and (pointer: fine),
@@ -561,6 +563,8 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     flex: 1;
     min-height: 0;
     overflow: hidden;
+    margin-inline: -4px;
+    padding-inline: 4px;
   }
   html.sheet-open .drawer-body > .tab-panel,
   html.sheet-open .drawer-body > #city-details,
