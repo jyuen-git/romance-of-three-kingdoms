@@ -268,6 +268,21 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .menu-dialog[open] { display: grid; gap: var(--sp-3); }
 .menu-dialog::backdrop { background: rgba(31, 27, 22, 0.45); }
 
+/* New Game confirmation */
+.confirm-dialog {
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  min-width: 260px;
+  max-width: min(420px, calc(100vw - 32px));
+}
+.confirm-dialog[open] { display: grid; gap: var(--sp-4); }
+.confirm-dialog::backdrop { background: rgba(31, 27, 22, 0.45); }
+.confirm-dialog p { font-size: max(15px, var(--fs-min)); text-align: center; }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
+
 @media (min-width: 1001px) and (pointer: fine),
        (min-width: 1001px) and (pointer: none),
        (min-width: 1501px) {
@@ -543,6 +558,14 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     overscroll-behavior: contain;
     min-width: 0;
   }
+  .confirm-dialog {
+    width: min(420px, calc(100vw - 16px));
+    max-width: min(420px, calc(100vw - 16px));
+    min-width: 0;
+    padding: var(--sp-4);
+  }
+  .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .confirm-actions button { min-width: 0; width: 100%; min-height: 48px; }
   .menu-dialog .legend { margin-top: 0; }
 
   /* Title — sideways */

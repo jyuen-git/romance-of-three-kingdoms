@@ -139,6 +139,7 @@ let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
 let gameState = { year: START_YEAR, turn: 1, gold: 1500 };
 let chronicle = []; // newest first: { key, vars }
+let gameInProgress = false; // true after New Game, while this page stays open
 
 const ui = {
   lang: "en",
@@ -243,6 +244,7 @@ function newGame() {
   playerFaction = "liu";
   gameState = { year: START_YEAR, turn: 1, gold: 1500 };
   chronicle = [];
+  gameInProgress = true;
   addLog("log.welcome");
   addLog("log.intro");
   Object.assign(ui, {
@@ -356,8 +358,9 @@ function renderTitle() {
   const playable = ui.pickedFaction === "liu";
   $("faction-note").hidden = playable;
   $("new-game").disabled = !playable;
+  $("continue").disabled = !gameInProgress;
   const saveNote = document.querySelector(".title-save-note");
-  if (saveNote) saveNote.hidden = oneScreen() && !playable;
+  if (saveNote) saveNote.hidden = gameInProgress || (oneScreen() && !playable);
 }
 
 function renderTopBar() {
@@ -640,8 +643,26 @@ function bindInput() {
 
   $("new-game").addEventListener("click", () => {
     if (ui.pickedFaction !== "liu") return;
+    if (gameInProgress) {
+      $("new-game-dialog").showModal();
+      $("new-game-cancel").focus();
+      return;
+    }
     newGame();
     render();
+  });
+  $("continue").addEventListener("click", () => {
+    if (!gameInProgress) return;
+    ui.screen = "game";
+    render();
+  });
+  $("new-game-confirm").addEventListener("click", () => {
+    $("new-game-dialog").close();
+    newGame();
+    render();
+  });
+  $("new-game-cancel").addEventListener("click", () => {
+    $("new-game-dialog").close();
   });
   $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId, oneScreen()));
   $("develop-quick").addEventListener("click", () => runDevelop(ui.selectedCityId));
