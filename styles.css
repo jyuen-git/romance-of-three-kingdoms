@@ -534,8 +534,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     overscroll-behavior: contain;
   }
   /* Room for the 2px focus outline and 2px offset; negative margin keeps the layout. */
-  html.sheet-open .drawer > .tab-panel:not(.placeholder),
-  html.sheet-open .drawer > #city-details {
+  html.sheet-open .drawer > .tab-panel:not(.placeholder) {
     padding: 4px;
     margin: -4px;
   }
