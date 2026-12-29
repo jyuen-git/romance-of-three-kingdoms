@@ -269,9 +269,25 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .log-entry { padding: 2px 0; border-bottom: 1px dotted var(--line); }
 
 /* Menu */
-.menu-dialog { background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-lg); padding: var(--sp-5); min-width: 260px; }
+.menu-dialog { background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-lg); padding: var(--sp-5); min-width: 260px; max-width: min(420px, calc(100vw - 32px)); }
 .menu-dialog[open] { display: grid; gap: var(--sp-3); }
 .menu-dialog::backdrop { background: rgba(31, 27, 22, 0.45); }
+.menu-save-status {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--parchment);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--shu);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: max(14px, var(--fs-min));
+  text-align: left;
+  white-space: normal;
+}
+.menu-save-status.is-error {
+  border-left-color: var(--vermilion);
+  color: var(--vermilion);
+}
 
 /* New Game confirmation */
 .confirm-dialog {
@@ -282,6 +298,9 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   padding: var(--sp-5);
   min-width: 260px;
   max-width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .confirm-dialog[open] { display: grid; gap: var(--sp-4); }
 .confirm-dialog::backdrop { background: rgba(31, 27, 22, 0.45); }
@@ -377,7 +396,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .title-screen .section-title { order: 4; font-size: 16px; margin-top: 0; }
   .faction-list { order: 5; }
   .title-actions { order: 6; }
-  #faction-note, .title-save-note { order: 7; }
+  #faction-note { order: 7; }
   .title-actions, .faction-list { width: 100%; max-width: 560px; }
   .faction-list {
     display: grid;
@@ -392,7 +411,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     gap: var(--sp-2);
   }
   .title-actions .large { min-width: 0; width: 100%; min-height: 48px; padding: 6px 10px; }
-  .title-save-note, #faction-note { min-height: 1.4em; }
+  #faction-note { min-height: 1.4em; }
 
   /* Game — upright stack */
   .game-screen {
@@ -639,8 +658,8 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     }
     .title-screen .lang-toggle { order: 7; align-self: center; justify-self: center; min-height: 0; }
     .title-actions { order: 6; }
-    #faction-note, .title-save-note { order: 8; }
-    .game-title, .title-other, .title-subtitle, .title-actions, .title-lang, .title-save-note, #faction-note {
+    #faction-note { order: 8; }
+    .game-title, .title-other, .title-subtitle, .title-actions, .title-lang, #faction-note {
       grid-column: 1;
     }
     .title-screen .section-title { grid-column: 2; grid-row: 1; align-self: end; }
@@ -714,6 +733,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
       grid-template-columns: 1fr 1fr;
     }
     .menu-dialog[open] h2,
+    .menu-dialog[open] .menu-save-status,
     .menu-dialog[open] .menu-extra { grid-column: 1 / -1; }
   }
 

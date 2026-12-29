@@ -81,6 +81,6 @@ These specialized agents exist in the Grok chat system and coordinate work:
 
 ## Next Suggested Steps
 - Expand core loop (movement, simple battles)
-- Fill in the Military and Diplomacy tabs and add saves
+- Fill in the Military and Diplomacy tabs
 
 When working in Grok Build, prefer small, testable changes and keep the live site working.
