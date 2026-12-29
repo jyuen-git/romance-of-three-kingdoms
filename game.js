@@ -627,7 +627,7 @@ function bindInput() {
     }
     const city = e.target.closest("[data-select]");
     if (city) return selectCity(city.dataset.select, true);
-    const sheetBtn = e.target.closest("[data-sheet]");
+    const sheetBtn = e.target.closest("button[data-sheet]");
     if (sheetBtn) return openSheet(sheetBtn.dataset.sheet, sheetBtn);
     const tab = e.target.closest("[data-tab]");
     if (tab) {
