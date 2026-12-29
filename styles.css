@@ -528,10 +528,16 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   html.sheet-open .drawer > .tab-panel,
   html.sheet-open .drawer > #city-details,
   html.sheet-open .drawer > #log {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  /* Room for the 2px focus outline and 2px offset; negative margin keeps the layout. */
+  html.sheet-open .drawer > .tab-panel:not(.placeholder),
+  html.sheet-open .drawer > #city-details {
+    padding: 4px;
+    margin: -4px;
   }
   html.sheet-open .sheet-backdrop {
     display: block;
