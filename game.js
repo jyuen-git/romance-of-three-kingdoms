@@ -426,10 +426,16 @@ function renderDrawer() {
   }
 
   // Domestic
-  const developNote = owned ? t("action.developCost", { gold: DEVELOP_COST }) : t("action.notOwned");
-  $("develop").disabled = !owned;
-  $("develop-quick").disabled = !owned;
-  $("develop-rail").disabled = !owned;
+  const canAffordDevelop = gameState.gold >= DEVELOP_COST;
+  const developDisabled = !owned || !canAffordDevelop;
+  const developNote = !owned
+    ? t("action.notOwned")
+    : canAffordDevelop
+      ? t("action.developCost", { gold: DEVELOP_COST })
+      : t("action.notEnoughGold", { gold: DEVELOP_COST });
+  $("develop").disabled = developDisabled;
+  $("develop-quick").disabled = developDisabled;
+  $("develop-rail").disabled = developDisabled;
   $("develop-note").textContent = developNote;
   $("develop-quick-note").textContent = developNote;
   $("develop-rail-note").textContent = developNote;
@@ -624,7 +630,7 @@ function bindInput() {
     }
     const city = e.target.closest("[data-select]");
     if (city) return selectCity(city.dataset.select, true);
-    const sheetBtn = e.target.closest("[data-sheet]");
+    const sheetBtn = e.target.closest("button[data-sheet]");
     if (sheetBtn) return openSheet(sheetBtn.dataset.sheet, sheetBtn);
     const tab = e.target.closest("[data-tab]");
     if (tab) {

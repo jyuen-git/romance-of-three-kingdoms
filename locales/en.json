@@ -53,6 +53,7 @@
   "action.develop": "Develop (+Agriculture)",
   "action.developCost": "Cost {gold} gold · advances the turn",
   "action.notOwned": "View only — not your city",
+  "action.notEnoughGold": "Not enough gold — need {gold}",
   "action.endTurn": "End Turn",
   "action.endTurnNote": "End Turn is coming later. For now, Develop advances the turn.",
   "city.details": "City Details",
