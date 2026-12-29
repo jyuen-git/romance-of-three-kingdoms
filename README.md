@@ -16,7 +16,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - Develop: costs 100 gold, adds 3 agriculture (up to 100), once per city each month; it does not advance the turn
 - End Turn: advances one month, pays 5 gold per Commerce, takes 10 gold per 1,000 soldiers, and grows player-city population by 0.5%
 
-Only Liu Bei is playable for now. Military, Diplomacy and saves are placeholders.
+Only Liu Bei is playable for now. Military and Diplomacy are placeholders. The game autosaves in this browser, and Continue restores that save.
 
 ## Goals
 - Real map with basic graphics for cities, officers, and game menu

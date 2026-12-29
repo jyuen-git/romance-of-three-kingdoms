@@ -140,7 +140,12 @@ const START_YEAR = 201;
 const START_MONTH = 7;
 let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, actedCities: [] };
 let chronicle = []; // newest first: { key, vars }
-let gameInProgress = false; // true after New Game, while this page stays open
+let gameInProgress = false; // true after New Game or Continue, while this page stays open
+
+const SAVE_KEY = "rotk.save";
+const SAVE_VERSION = 1;
+const CITY_IDS = cities.map(c => c.id);
+const OFFICER_IDS = officers.map(o => o.id);
 
 const ui = {
   lang: "en",
@@ -150,11 +155,13 @@ const ui = {
   logOpen: true,
   camera: { x: 0, y: 0, k: 1 },
   pickedFaction: "liu",
-  sheet: null
+  sheet: null,
+  saveStatus: null
 };
 
 const SHEETS = ["city", "domestic", "military", "personnel", "diplomacy", "chronicle"];
 let sheetOpener = null;
+let menuOpener = null;
 let lastLayoutKey = "";
 
 const DEVELOP_COST = 100;
@@ -305,14 +312,208 @@ function newGame() {
     drawerTab: "domestic",
     logOpen: true,
     camera: { x: 0, y: 0, k: 1 },
-    sheet: null
+    sheet: null,
+    saveStatus: null
   });
   requestOpeningView();
+  saveGame();
 }
 
 // vars hold ids, so old entries re-translate when the language changes.
 function addLog(key, vars = {}) {
   chronicle.unshift({ key, vars });
+}
+
+// ---------- Saves ----------
+// One slot in localStorage. Extra fields are ignored so later features can extend the format.
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isWholeNumber(value, min) {
+  return Number.isInteger(value) && value >= min;
+}
+
+function isValidSave(data) {
+  try {
+    if (!isPlainObject(data) || data.version !== SAVE_VERSION) return false;
+    if (!factions[data.playerFaction]) return false;
+
+    const state = data.gameState;
+    if (!isPlainObject(state)) return false;
+    if (!isWholeNumber(state.year, START_YEAR)) return false;
+    if (!isWholeNumber(state.month, 1) || state.month > 12) return false;
+    if (!isWholeNumber(state.turn, 1)) return false;
+    if (!isWholeNumber(state.gold, 0)) return false;
+    if (!Array.isArray(state.actedCities)) return false;
+    const acted = new Set();
+    for (const id of state.actedCities) {
+      if (typeof id !== "string" || !CITY_IDS.includes(id) || acted.has(id)) return false;
+      acted.add(id);
+    }
+
+    if (!Array.isArray(data.cities) || data.cities.length !== CITY_IDS.length) return false;
+    const seenCities = new Set();
+    for (const city of data.cities) {
+      if (!isPlainObject(city) || typeof city.id !== "string" || !CITY_IDS.includes(city.id) || seenCities.has(city.id)) return false;
+      seenCities.add(city.id);
+      if (city.owner !== null && !factions[city.owner]) return false;
+      if (!isWholeNumber(city.population, 0) || !isWholeNumber(city.agriculture, 0) || city.agriculture > AGRI_MAX) return false;
+      if (!isWholeNumber(city.commerce, 0) || !isWholeNumber(city.gold, 0) || !isWholeNumber(city.troops, 0)) return false;
+    }
+
+    if (!Array.isArray(data.officers) || data.officers.length !== OFFICER_IDS.length) return false;
+    const seenOfficers = new Set();
+    for (const officer of data.officers) {
+      if (!isPlainObject(officer) || typeof officer.id !== "string" || !OFFICER_IDS.includes(officer.id) || seenOfficers.has(officer.id)) return false;
+      seenOfficers.add(officer.id);
+      if (officer.faction !== null && !factions[officer.faction]) return false;
+      if (typeof officer.location !== "string" || !CITY_IDS.includes(officer.location)) return false;
+      if (!isWholeNumber(officer.leadership, 0) || !isWholeNumber(officer.force, 0)) return false;
+      if (!isWholeNumber(officer.intelligence, 0) || !isWholeNumber(officer.loyalty, 0)) return false;
+      if (officer.appears !== undefined && !isWholeNumber(officer.appears, 1)) return false;
+    }
+
+    if (!Array.isArray(data.chronicle)) return false;
+    for (const entry of data.chronicle) {
+      if (!isPlainObject(entry) || typeof entry.key !== "string" || !entry.key) return false;
+      if (entry.vars !== undefined && !isPlainObject(entry.vars)) return false;
+      if (entry.vars) {
+        for (const value of Object.values(entry.vars)) {
+          if (value !== null && typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return false;
+        }
+      }
+    }
+    return seenCities.size === CITY_IDS.length && seenOfficers.size === OFFICER_IDS.length;
+  } catch (err) {
+    return false;
+  }
+}
+
+function readValidSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (typeof raw !== "string" || !raw) return null;
+    const data = JSON.parse(raw);
+    return isValidSave(data) ? data : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function hasValidSave() {
+  return Boolean(readValidSave());
+}
+
+function canContinue() {
+  return gameInProgress || hasValidSave();
+}
+
+function needsNewGameConfirm() {
+  return gameInProgress || hasValidSave();
+}
+
+function buildSave() {
+  return {
+    version: SAVE_VERSION,
+    playerFaction,
+    gameState: {
+      year: gameState.year,
+      month: gameState.month,
+      turn: gameState.turn,
+      gold: gameState.gold,
+      actedCities: [...gameState.actedCities]
+    },
+    cities: cities.map(city => ({
+      id: city.id,
+      owner: city.owner,
+      population: city.population,
+      agriculture: city.agriculture,
+      commerce: city.commerce,
+      gold: city.gold,
+      troops: city.troops
+    })),
+    officers: officers.map(officer => {
+      const saved = {
+        id: officer.id,
+        faction: officer.faction,
+        leadership: officer.leadership,
+        force: officer.force,
+        intelligence: officer.intelligence,
+        loyalty: officer.loyalty,
+        location: officer.location
+      };
+      if (officer.appears) saved.appears = officer.appears;
+      return saved;
+    }),
+    chronicle: chronicle.map(entry => ({ key: entry.key, vars: { ...entry.vars } }))
+  };
+}
+
+function saveGame() {
+  if (!gameInProgress) return { ok: false };
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(buildSave()));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false };
+  }
+}
+
+function applySave(data) {
+  cities.splice(0, cities.length, ...JSON.parse(initialCities));
+  officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
+  playerFaction = data.playerFaction;
+  gameState = {
+    year: data.gameState.year,
+    month: data.gameState.month,
+    turn: data.gameState.turn,
+    gold: data.gameState.gold,
+    actedCities: [...data.gameState.actedCities]
+  };
+  for (const saved of data.cities) {
+    const city = getCity(saved.id);
+    city.owner = saved.owner;
+    city.population = saved.population;
+    city.agriculture = saved.agriculture;
+    city.commerce = saved.commerce;
+    city.gold = saved.gold;
+    city.troops = saved.troops;
+  }
+  for (const saved of data.officers) {
+    const officer = officers.find(o => o.id === saved.id);
+    officer.faction = saved.faction;
+    officer.leadership = saved.leadership;
+    officer.force = saved.force;
+    officer.intelligence = saved.intelligence;
+    officer.loyalty = saved.loyalty;
+    officer.location = saved.location;
+    if (saved.appears) officer.appears = saved.appears;
+  }
+  chronicle = data.chronicle.map(entry => ({ key: entry.key, vars: { ...(entry.vars || {}) } }));
+}
+
+function continueGame() {
+  if (gameInProgress) {
+    ui.screen = "game";
+    return true;
+  }
+  const data = readValidSave();
+  if (!data) return false;
+  applySave(data);
+  gameInProgress = true;
+  Object.assign(ui, {
+    screen: "game",
+    selectedCityId: factions[playerFaction].capital,
+    drawerTab: "domestic",
+    logOpen: true,
+    camera: { x: 0, y: 0, k: 1 },
+    sheet: null,
+    saveStatus: null
+  });
+  requestOpeningView();
+  return true;
 }
 
 // ---------- Names ----------
@@ -388,6 +589,7 @@ function render() {
   renderDrawer();
   renderChronicle();
   renderSheets();
+  renderMenuSaveStatus();
   if (ui.screen === "game") renderMap();
   lastLayoutKey = layoutKey();
 }
@@ -413,9 +615,20 @@ function renderTitle() {
   const playable = ui.pickedFaction === "liu";
   $("faction-note").hidden = playable;
   $("new-game").disabled = !playable;
-  $("continue").disabled = !gameInProgress;
-  const saveNote = document.querySelector(".title-save-note");
-  if (saveNote) saveNote.hidden = gameInProgress || (oneScreen() && !playable);
+  $("continue").disabled = !canContinue();
+}
+
+function renderMenuSaveStatus() {
+  const status = $("menu-save-status");
+  if (!ui.saveStatus) {
+    status.hidden = true;
+    status.textContent = "";
+    status.classList.remove("is-error");
+    return;
+  }
+  status.hidden = false;
+  status.classList.toggle("is-error", ui.saveStatus === "failed");
+  status.textContent = t(ui.saveStatus === "saved" ? "menu.saved" : "menu.saveFailed");
 }
 
 function renderTopBar() {
@@ -671,6 +884,7 @@ function switchLanguage(code) {
 function runDevelop(cityId, closeAfter) {
   const result = develop(cityId);
   addLog(result.messageKey, result.vars);
+  saveGame();
   if (closeAfter) ui.sheet = null;
   render();
 }
@@ -678,6 +892,7 @@ function runDevelop(cityId, closeAfter) {
 function runEndTurn(closeAfter, keepFocusId) {
   const result = endTurn();
   addLog(result.messageKey, result.vars);
+  saveGame();
   if (closeAfter) ui.sheet = null;
   render();
   if (closeAfter && sheetOpener && typeof sheetOpener.focus === "function") {
@@ -725,7 +940,7 @@ function bindInput() {
 
   $("new-game").addEventListener("click", () => {
     if (ui.pickedFaction !== "liu") return;
-    if (gameInProgress) {
+    if (needsNewGameConfirm()) {
       $("new-game-dialog").showModal();
       $("new-game-cancel").focus();
       return;
@@ -734,17 +949,19 @@ function bindInput() {
     render();
   });
   $("continue").addEventListener("click", () => {
-    if (!gameInProgress) return;
-    ui.screen = "game";
+    if (!continueGame()) return;
     render();
   });
   $("new-game-confirm").addEventListener("click", () => {
-    $("new-game-dialog").close();
+    $("new-game-dialog").close("confirm");
     newGame();
     render();
   });
   $("new-game-cancel").addEventListener("click", () => {
-    $("new-game-dialog").close();
+    $("new-game-dialog").close("cancel");
+  });
+  $("new-game-dialog").addEventListener("close", () => {
+    if ($("new-game-dialog").returnValue !== "confirm" && ui.screen === "title") $("new-game").focus();
   });
   $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId, oneScreen()));
   $("develop-quick").addEventListener("click", () => runDevelop(ui.selectedCityId));
@@ -762,15 +979,35 @@ function bindInput() {
   });
 
   const menu = $("menu-dialog");
-  const openMenu = () => menu.showModal();
-  $("menu-open").addEventListener("click", openMenu);
-  $("menu-open-nav").addEventListener("click", openMenu);
-  $("menu-resume").addEventListener("click", () => menu.close());
+  const openMenu = opener => {
+    menuOpener = opener || document.activeElement;
+    ui.saveStatus = null;
+    renderMenuSaveStatus();
+    menu.showModal();
+    $("menu-resume").focus();
+  };
+  $("menu-open").addEventListener("click", e => openMenu(e.currentTarget));
+  $("menu-open-nav").addEventListener("click", e => openMenu(e.currentTarget));
+  $("menu-resume").addEventListener("click", () => menu.close("resume"));
+  $("menu-save").addEventListener("click", () => {
+    const result = saveGame();
+    ui.saveStatus = result.ok ? "saved" : "failed";
+    renderMenuSaveStatus();
+    $("menu-save").focus();
+  });
   $("menu-title").addEventListener("click", () => {
-    menu.close();
+    menu.close("title");
     ui.screen = "title";
     ui.sheet = null;
+    ui.saveStatus = null;
     render();
+    ($("continue").disabled ? $("new-game") : $("continue")).focus();
+  });
+  menu.addEventListener("close", () => {
+    ui.saveStatus = null;
+    renderMenuSaveStatus();
+    if (menu.returnValue === "title") return;
+    if (menuOpener && typeof menuOpener.focus === "function") menuOpener.focus();
   });
 
   document.addEventListener("keydown", e => {
