@@ -1,0 +1,34 @@
+{
+  "roads": {
+    "river": [
+      ["luoyang", "ye"],
+      ["xuchang", "ye"],
+      ["hefei", "jianye"],
+      ["jiangling", "jianye"],
+      ["jianye", "xiapi"],
+      ["xiangyang", "xinye"],
+      ["changsha", "jiangling"],
+      ["shouchun", "xuchang"],
+      ["shouchun", "xiapi"]
+    ],
+    "mountain": [
+      ["changan", "hanzhong"],
+      ["chengdu", "hanzhong"],
+      ["hanzhong", "xiangyang"],
+      ["changan", "nanyang"],
+      ["hanzhong", "tianshui"],
+      ["changan", "tianshui"],
+      ["changan", "luoyang"],
+      ["chengdu", "jianning"],
+      ["jiangzhou", "jianning"],
+      ["jiangling", "jiangzhou"],
+      ["tianshui", "wuwei"]
+    ]
+  },
+  "weather": {
+    "winter": { "rain": 10, "snow": 30, "wind": 10 },
+    "spring": { "rain": 30, "snow": 0, "wind": 20 },
+    "summer": { "rain": 40, "snow": 0, "wind": 10 },
+    "autumn": { "rain": 15, "snow": 0, "wind": 25 }
+  }
+}

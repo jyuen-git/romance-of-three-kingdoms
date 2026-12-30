@@ -158,6 +158,21 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
 }
 .status { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); align-items: center; }
 .status-year { font-family: var(--font-serif); color: var(--bar-gold); font-size: 17px; }
+.status-date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.status-weather {
+  padding: 1px 8px;
+  border: 1px solid rgba(244, 236, 216, 0.45);
+  border-radius: var(--radius-sm);
+  color: var(--parchment);
+  font-size: max(14px, var(--fs-min));
+  line-height: 1.35;
+  white-space: nowrap;
+}
 .status-food { color: var(--parchment); }
 .player-info, .legend-item { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .swatch { width: 12px; height: 12px; display: inline-block; flex: none; border: 1px solid currentColor; }
@@ -308,6 +323,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .stat-row .bar > span.high { background: var(--vermilion); }
 .stat-row-growth dt { white-space: nowrap; }
 .stat-row-army dt { white-space: nowrap; }
+.stat-row-roads dt { white-space: nowrap; }
 .stat-row-growth.is-ready dd { color: var(--vermilion); }
 .bar { display: block; height: 5px; background: var(--parchment-deep); border-radius: 3px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--ink); }
@@ -830,7 +846,10 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     min-height: 48px;
     padding: 2px 8px;
   }
-  .status { flex-wrap: nowrap; gap: 2px 6px; min-width: 0; font-size: var(--fs-min); }
+  .status { flex-wrap: wrap; gap: 2px 6px; min-width: 0; font-size: var(--fs-min); line-height: 1.25; }
+  .status > * { flex: none; white-space: nowrap; }
+  .status-date { gap: 6px; }
+  .status-weather { padding: 0 6px; font-size: var(--fs-min); line-height: 1.25; }
   .status-year { font-size: 14px; }
   .status-food, .top-bar .player-info, .top-actions .lang-toggle { display: none; }
   .top-actions { margin-left: auto; }
@@ -1141,7 +1160,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
       min-height: 0;
       padding: 6px 8px;
     }
-    .status { flex-wrap: nowrap; gap: 2px 6px; }
+    .status { flex-wrap: wrap; gap: 2px 6px; }
     .status > * { flex: none; white-space: nowrap; }
     .top-actions, .top-bar .player-info { display: none; }
     .game-body { grid-area: map; min-height: 0; }
@@ -1243,6 +1262,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     .top-bar .player-info, .top-actions .lang-toggle { display: flex; }
     .status { font-size: var(--fs-body); }
     .status-year { font-size: 17px; }
+    .status-weather { font-size: max(14px, var(--fs-min)); padding: 1px 8px; }
     .chronicle-latest { font-size: 15px; min-height: 48px; }
     .city-quick {
       grid-template-columns: minmax(0, 1fr) auto minmax(340px, 460px);
@@ -1407,6 +1427,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .top-bar .status { gap: 0 6px; line-height: 1.2; }
   .city-quick.has-end-turn-warning #develop-quick-note { display: none; }
   .title-screen.has-data-notice .title-subtitle { display: none; }
   .title-screen.has-data-notice .title-notice { padding: 4px var(--sp-2); line-height: 1.35; }
