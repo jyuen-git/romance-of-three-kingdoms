@@ -140,7 +140,7 @@ let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
 const START_MONTH = 7;
 const START_FOOD = 6000;
-let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [] };
+let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [] };
 let chronicle = []; // newest first: { key, vars, year?, month?, faction?, kind? }
 let gameInProgress = false; // true after New Game or Continue, while this page stays open
 
@@ -167,13 +167,15 @@ const ui = {
   historyOpen: false,
   historyFilter: "all",
   historyFaction: "all",
-  dataNotices: []
+  dataNotices: [],
+  pendingDemoteOfficerId: null
 };
 
 const SHEETS = ["city", "domestic", "military", "personnel", "diplomacy", "chronicle"];
 let sheetOpener = null;
 let menuOpener = null;
 let historyOpener = null;
+let demoteOpener = null;
 let lastLayoutKey = "";
 
 const DEVELOP_COST = 100;
@@ -212,6 +214,17 @@ const DEFAULT_CITY_SIZES = {
   }
 };
 let citySizeConfig = JSON.parse(JSON.stringify(DEFAULT_CITY_SIZES));
+const RANK_IDS = ["officer", "general", "senior"];
+const PROMOTED_RANKS = ["general", "senior"];
+const DEFAULT_LOYALTY = {
+  charm: { neutral: 75, pointsPerLoyalty: 5 },
+  gift: { gold: 100, loyalty: 3 },
+  ranks: {
+    general: { gold: 300, loyalty: 6, demotion: 9, places: 2, perCities: 1 },
+    senior: { gold: 800, loyalty: 12, demotion: 18, places: 1, perCities: 2 }
+  }
+};
+let loyaltyConfig = JSON.parse(JSON.stringify(DEFAULT_LOYALTY));
 
 // Roads are two-way: the union of every city's neighbor list.
 const roads = (() => {
@@ -270,6 +283,116 @@ function officerRole(officer) {
   if (factions[officer.faction] && factions[officer.faction].ruler === officer.id) return "ruler";
   if (officer.intelligence >= 90 && officer.intelligence > officer.force) return "strategist";
   return "general";
+}
+
+function isKing(officer) {
+  return Boolean(officer && officer.faction && factions[officer.faction] && factions[officer.faction].ruler === officer.id);
+}
+
+function isRankId(value) {
+  return RANK_IDS.includes(value);
+}
+
+function nextRank(rank) {
+  if (rank === "officer") return "general";
+  if (rank === "general") return "senior";
+  return null;
+}
+
+function prevRank(rank) {
+  if (rank === "senior") return "general";
+  if (rank === "general") return "officer";
+  return null;
+}
+
+function baseLoyalty(officer) {
+  const base = officerBaseStats[officer.id];
+  return base && Number.isInteger(base.loyalty) ? base.loyalty : 0;
+}
+
+function maxLoyalty(officer) {
+  return baseLoyalty(officer) === 100 ? 100 : 99;
+}
+
+function startingLoyalty(officer) {
+  const base = baseLoyalty(officer);
+  if (!officer.faction || isKing(officer) || base === 100) return base;
+  const kingId = factions[officer.faction] && factions[officer.faction].ruler;
+  const kingStats = kingId ? officerBaseStats[kingId] : null;
+  const kingCharm = kingStats && Number.isInteger(kingStats.charm) ? kingStats.charm : loyaltyConfig.charm.neutral;
+  const offset = Math.trunc((kingCharm - loyaltyConfig.charm.neutral) / loyaltyConfig.charm.pointsPerLoyalty) || 0;
+  return Math.max(0, Math.min(99, base + offset));
+}
+
+function canManageOfficer(officer) {
+  return Boolean(officer && officer.faction === playerFaction && !isKing(officer));
+}
+
+function officerGiftedThisMonth(officerId) {
+  return (gameState.giftedOfficers || []).includes(officerId);
+}
+
+function officerRankChangedThisMonth(officerId) {
+  return (gameState.rankChangedOfficers || []).includes(officerId);
+}
+
+function rankPlacesLimit(rank) {
+  const cfg = loyaltyConfig.ranks[rank];
+  if (!cfg) return 0;
+  return Math.floor(getPlayerCities().length / cfg.perCities) * cfg.places;
+}
+
+function rankPlacesHeld(rank) {
+  return getPlayerOfficers().filter(o => o.rank === rank).length;
+}
+
+function giftLoyaltyGain(officer) {
+  return Math.max(0, Math.min(loyaltyConfig.gift.loyalty, maxLoyalty(officer) - officer.loyalty));
+}
+
+function promoteLoyaltyGain(officer, next) {
+  return Math.max(0, Math.min(loyaltyConfig.ranks[next].loyalty, maxLoyalty(officer) - officer.loyalty));
+}
+
+function demoteLoyaltyLoss(officer) {
+  if (!officer.rank || officer.rank === "officer") return 0;
+  return Math.min(officer.loyalty, loyaltyConfig.ranks[officer.rank].demotion);
+}
+
+function giftBlock(officer) {
+  if (!canManageOfficer(officer)) return "cannotManage";
+  if (officer.loyalty >= maxLoyalty(officer)) return "highestLoyalty";
+  if (officerGiftedThisMonth(officer.id)) return "doneThisMonth";
+  if (gameState.gold < loyaltyConfig.gift.gold) return "notEnoughGold";
+  return null;
+}
+
+function promoteBlock(officer) {
+  if (!canManageOfficer(officer)) return "cannotManage";
+  const next = nextRank(officer.rank);
+  if (!next) return "highestRank";
+  if (officerRankChangedThisMonth(officer.id)) return "doneThisMonth";
+  if (rankPlacesHeld(next) >= rankPlacesLimit(next)) return "noFreePlace";
+  if (gameState.gold < loyaltyConfig.ranks[next].gold) return "notEnoughGold";
+  return null;
+}
+
+function demoteBlock(officer) {
+  if (!canManageOfficer(officer) || officer.rank === "officer" || !officer.rank) return "notRanked";
+  if (officerRankChangedThisMonth(officer.id)) return "doneThisMonth";
+  return null;
+}
+
+function officerRoleLabel(officer) {
+  const role = officerRole(officer);
+  if (role === "ruler") return t("role.ruler");
+  if (role === "strategist") {
+    if (officer.rank === "general" || officer.rank === "senior") {
+      return t("officer.roleWithRank", { role: t("role.strategist"), rank: t(`rank.${officer.rank}`) });
+    }
+    return t("role.strategist");
+  }
+  return t(`rank.${isRankId(officer.rank) ? officer.rank : "officer"}`);
 }
 
 function cityIncome(city) {
@@ -614,6 +737,85 @@ function recruit(cityId, amount, officerId) {
   };
 }
 
+function gift(officerId) {
+  const officer = officers.find(o => o.id === officerId);
+  const block = giftBlock(officer);
+  if (block === "cannotManage" || !officer) {
+    return { ok: false, messageKey: "log.officerCannotManage", vars: { officer: officerId } };
+  }
+  if (block === "highestLoyalty") {
+    return { ok: false, messageKey: "log.giftHighestLoyalty", vars: { officer: officer.id } };
+  }
+  if (block === "doneThisMonth") {
+    return { ok: false, messageKey: "log.giftAlreadyDone", vars: { officer: officer.id } };
+  }
+  if (block === "notEnoughGold") {
+    return { ok: false, messageKey: "log.giftNotEnoughGold", vars: { gold: loyaltyConfig.gift.gold } };
+  }
+  const gain = giftLoyaltyGain(officer);
+  gameState.gold -= loyaltyConfig.gift.gold;
+  officer.loyalty += gain;
+  gameState.giftedOfficers.push(officer.id);
+  return {
+    ok: true,
+    messageKey: "log.gifted",
+    vars: { officer: officer.id, gain, loyalty: officer.loyalty, gold: loyaltyConfig.gift.gold }
+  };
+}
+
+function promote(officerId) {
+  const officer = officers.find(o => o.id === officerId);
+  const block = promoteBlock(officer);
+  if (block === "cannotManage" || !officer) {
+    return { ok: false, messageKey: "log.officerCannotManage", vars: { officer: officerId } };
+  }
+  const next = nextRank(officer.rank);
+  if (block === "highestRank") {
+    return { ok: false, messageKey: "log.promoteHighestRank", vars: { officer: officer.id } };
+  }
+  if (block === "doneThisMonth") {
+    return { ok: false, messageKey: "log.rankAlreadyChanged", vars: { officer: officer.id } };
+  }
+  if (block === "noFreePlace") {
+    return { ok: false, messageKey: "log.promoteNoFreePlace", vars: { rank: next } };
+  }
+  const cost = loyaltyConfig.ranks[next].gold;
+  if (block === "notEnoughGold") {
+    return { ok: false, messageKey: "log.promoteNotEnoughGold", vars: { gold: cost } };
+  }
+  const gain = promoteLoyaltyGain(officer, next);
+  gameState.gold -= cost;
+  officer.loyalty += gain;
+  officer.rank = next;
+  gameState.rankChangedOfficers.push(officer.id);
+  return {
+    ok: true,
+    messageKey: "log.promoted",
+    vars: { officer: officer.id, rank: next, gain, loyalty: officer.loyalty, gold: cost }
+  };
+}
+
+function demote(officerId) {
+  const officer = officers.find(o => o.id === officerId);
+  const block = demoteBlock(officer);
+  if (block === "notRanked" || !officer) {
+    return { ok: false, messageKey: officer && !canManageOfficer(officer) ? "log.officerCannotManage" : "log.demoteNotRanked", vars: { officer: officerId } };
+  }
+  if (block === "doneThisMonth") {
+    return { ok: false, messageKey: "log.rankAlreadyChanged", vars: { officer: officer.id } };
+  }
+  const prev = prevRank(officer.rank);
+  const loss = demoteLoyaltyLoss(officer);
+  officer.loyalty = Math.max(0, officer.loyalty - loss);
+  officer.rank = prev;
+  gameState.rankChangedOfficers.push(officer.id);
+  return {
+    ok: true,
+    messageKey: loss > 0 ? "log.demoted" : "log.demotedNoLoss",
+    vars: { officer: officer.id, rank: prev, loss, loyalty: officer.loyalty }
+  };
+}
+
 function removeDesertingSoldiers(leaving) {
   let remaining = leaving;
   const ranked = getPlayerCities()
@@ -640,6 +842,8 @@ function endTurn() {
   gameState.actedCities = [];
   gameState.recruitedCities = [];
   gameState.actedOfficers = [];
+  gameState.giftedOfficers = [];
+  gameState.rankChangedOfficers = [];
   const result = {
     ok: true,
     messageKey: "log.endTurnFood",
@@ -679,7 +883,7 @@ function newGame() {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
   playerFaction = "liu";
-  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [] };
+  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [] };
   chronicle = [];
   gameInProgress = true;
   addLog("log.welcome");
@@ -697,7 +901,8 @@ function newGame() {
     saveStatus: null,
     historyOpen: false,
     historyFilter: "all",
-    historyFaction: "all"
+    historyFaction: "all",
+    pendingDemoteOfficerId: null
   });
   requestOpeningView();
   saveGame();
@@ -820,7 +1025,107 @@ async function loadOfficerStats() {
   const raw = await loadDataFile("data/officer-stats.json", fallback, "menu.officerStatsUnreadable");
   officerBaseStats = resolveOfficerStats(raw, fallback);
   applyBaseStats();
+}
+
+// ---------- Loyalty, gifts and ranks ----------
+// data/loyalty.json is the live source. The fallback copy covers file://
+// loading and any missing or invalid value.
+
+function fallbackLoyalty() {
+  return isPlainObject(window.ROTK_LOYALTY_FALLBACK) ? window.ROTK_LOYALTY_FALLBACK : DEFAULT_LOYALTY;
+}
+
+function loyaltyFallbackSection(fallback, section) {
+  if (isPlainObject(fallback) && isPlainObject(fallback[section])) return fallback[section];
+  return DEFAULT_LOYALTY[section];
+}
+
+function loyaltyFallbackRank(fallback, rank) {
+  const ranks = isPlainObject(fallback) && isPlainObject(fallback.ranks) ? fallback.ranks : {};
+  if (isPlainObject(ranks[rank])) return ranks[rank];
+  return DEFAULT_LOYALTY.ranks[rank];
+}
+
+function resolveLoyaltyField(entry, backup, path, valid, fallbackValue) {
+  const value = isPlainObject(entry) ? entry[path.split(".").pop()] : undefined;
+  if (valid(value)) return value;
+  console.warn(`loyalty: ${path} is missing or not allowed`);
+  const backupValue = isPlainObject(backup) ? backup[path.split(".").pop()] : undefined;
+  return valid(backupValue) ? backupValue : fallbackValue;
+}
+
+function resolveLoyaltyConfig(raw, fallback) {
+  if (!isPlainObject(raw)) {
+    console.warn("loyalty: data file is not an object; using the fallback copy");
+    raw = fallback;
+  }
+  const resolved = { ranks: {} };
+
+  if (!isPlainObject(raw.charm)) {
+    console.warn("loyalty: missing charm");
+    const backup = loyaltyFallbackSection(fallback, "charm");
+    resolved.charm = {
+      neutral: Number.isInteger(backup.neutral) && backup.neutral >= 0 && backup.neutral <= 100 ? backup.neutral : DEFAULT_LOYALTY.charm.neutral,
+      pointsPerLoyalty: Number.isInteger(backup.pointsPerLoyalty) && backup.pointsPerLoyalty >= 1 ? backup.pointsPerLoyalty : DEFAULT_LOYALTY.charm.pointsPerLoyalty
+    };
+  } else {
+    const backup = loyaltyFallbackSection(fallback, "charm");
+    resolved.charm = {
+      neutral: resolveLoyaltyField(raw.charm, backup, "charm.neutral", value => Number.isInteger(value) && value >= 0 && value <= 100, DEFAULT_LOYALTY.charm.neutral),
+      pointsPerLoyalty: resolveLoyaltyField(raw.charm, backup, "charm.pointsPerLoyalty", value => Number.isInteger(value) && value >= 1, DEFAULT_LOYALTY.charm.pointsPerLoyalty)
+    };
+  }
+
+  if (!isPlainObject(raw.gift)) {
+    console.warn("loyalty: missing gift");
+    const backup = loyaltyFallbackSection(fallback, "gift");
+    resolved.gift = {
+      gold: Number.isInteger(backup.gold) && backup.gold >= 0 ? backup.gold : DEFAULT_LOYALTY.gift.gold,
+      loyalty: Number.isInteger(backup.loyalty) && backup.loyalty >= 0 && backup.loyalty <= 100 ? backup.loyalty : DEFAULT_LOYALTY.gift.loyalty
+    };
+  } else {
+    const backup = loyaltyFallbackSection(fallback, "gift");
+    resolved.gift = {
+      gold: resolveLoyaltyField(raw.gift, backup, "gift.gold", value => Number.isInteger(value) && value >= 0, DEFAULT_LOYALTY.gift.gold),
+      loyalty: resolveLoyaltyField(raw.gift, backup, "gift.loyalty", value => Number.isInteger(value) && value >= 0 && value <= 100, DEFAULT_LOYALTY.gift.loyalty)
+    };
+  }
+
+  if (!isPlainObject(raw.ranks)) {
+    console.warn("loyalty: missing ranks");
+    resolved.ranks = JSON.parse(JSON.stringify(isPlainObject(fallback) && isPlainObject(fallback.ranks) ? fallback.ranks : DEFAULT_LOYALTY.ranks));
+  } else {
+    for (const rank of PROMOTED_RANKS) {
+      if (!isPlainObject(raw.ranks[rank])) {
+        console.warn(`loyalty: missing ranks.${rank}`);
+        resolved.ranks[rank] = JSON.parse(JSON.stringify(loyaltyFallbackRank(fallback, rank)));
+        continue;
+      }
+      const backup = loyaltyFallbackRank(fallback, rank);
+      resolved.ranks[rank] = {
+        gold: resolveLoyaltyField(raw.ranks[rank], backup, `ranks.${rank}.gold`, value => Number.isInteger(value) && value >= 0, DEFAULT_LOYALTY.ranks[rank].gold),
+        loyalty: resolveLoyaltyField(raw.ranks[rank], backup, `ranks.${rank}.loyalty`, value => Number.isInteger(value) && value >= 0 && value <= 100, DEFAULT_LOYALTY.ranks[rank].loyalty),
+        demotion: resolveLoyaltyField(raw.ranks[rank], backup, `ranks.${rank}.demotion`, value => Number.isInteger(value) && value >= 0 && value <= 100, DEFAULT_LOYALTY.ranks[rank].demotion),
+        places: resolveLoyaltyField(raw.ranks[rank], backup, `ranks.${rank}.places`, value => Number.isInteger(value) && value >= 0, DEFAULT_LOYALTY.ranks[rank].places),
+        perCities: resolveLoyaltyField(raw.ranks[rank], backup, `ranks.${rank}.perCities`, value => Number.isInteger(value) && value >= 1, DEFAULT_LOYALTY.ranks[rank].perCities)
+      };
+    }
+  }
+  return resolved;
+}
+
+function applyStartingLoyaltyAndRanks() {
+  for (const officer of officers) {
+    officer.loyalty = startingLoyalty(officer);
+    officer.rank = isKing(officer) ? null : "officer";
+  }
   initialOfficers = JSON.stringify(officers);
+}
+
+async function loadLoyalty() {
+  const fallback = fallbackLoyalty();
+  const raw = await loadDataFile("data/loyalty.json", fallback, "menu.loyaltyUnreadable");
+  loyaltyConfig = resolveLoyaltyConfig(raw, fallback);
 }
 
 // ---------- City sizes ----------
@@ -970,6 +1275,22 @@ function isValidSave(data) {
         recruited.add(id);
       }
     }
+    if (state.giftedOfficers !== undefined) {
+      if (!Array.isArray(state.giftedOfficers)) return false;
+      const gifted = new Set();
+      for (const id of state.giftedOfficers) {
+        if (typeof id !== "string" || !OFFICER_IDS.includes(id) || gifted.has(id)) return false;
+        gifted.add(id);
+      }
+    }
+    if (state.rankChangedOfficers !== undefined) {
+      if (!Array.isArray(state.rankChangedOfficers)) return false;
+      const ranked = new Set();
+      for (const id of state.rankChangedOfficers) {
+        if (typeof id !== "string" || !OFFICER_IDS.includes(id) || ranked.has(id)) return false;
+        ranked.add(id);
+      }
+    }
 
     if (!Array.isArray(data.cities) || data.cities.length !== CITY_IDS.length) return false;
     const seenCities = new Set();
@@ -992,6 +1313,8 @@ function isValidSave(data) {
       if (!isWholeNumber(officer.leadership, 0) || !isWholeNumber(officer.force, 0)) return false;
       if (!isWholeNumber(officer.intelligence, 0) || !isWholeNumber(officer.loyalty, 0)) return false;
       if (officer.appears !== undefined && !isWholeNumber(officer.appears, 1)) return false;
+      if (officer.loyaltyDelta !== undefined && !Number.isInteger(officer.loyaltyDelta)) return false;
+      if (officer.rank !== undefined && officer.rank !== null && !isRankId(officer.rank)) return false;
     }
 
     if (!Array.isArray(data.chronicle)) return false;
@@ -1050,7 +1373,9 @@ function buildSave() {
       food: gameState.food,
       actedCities: [...gameState.actedCities],
       recruitedCities: [...(gameState.recruitedCities || [])],
-      actedOfficers: [...gameState.actedOfficers]
+      actedOfficers: [...gameState.actedOfficers],
+      giftedOfficers: [...(gameState.giftedOfficers || [])],
+      rankChangedOfficers: [...(gameState.rankChangedOfficers || [])]
     },
     cities: cities.map(city => ({
       id: city.id,
@@ -1074,10 +1399,11 @@ function buildSave() {
         charm: officer.charm,
         loyalty: officer.loyalty,
         charmDelta: officer.charm - base.charm,
-        loyaltyDelta: officer.loyalty - base.loyalty,
+        loyaltyDelta: officer.loyalty - startingLoyalty(officer),
         location: officer.location
       };
       if (officer.appears) saved.appears = officer.appears;
+      if (officer.rank) saved.rank = officer.rank;
       return saved;
     }),
     chronicle: chronicle.map(entry => {
@@ -1113,7 +1439,9 @@ function applySave(data) {
     food: data.gameState.food === undefined ? START_FOOD : data.gameState.food,
     actedCities: [...data.gameState.actedCities],
     recruitedCities: Array.isArray(data.gameState.recruitedCities) ? [...data.gameState.recruitedCities] : [],
-    actedOfficers: Array.isArray(data.gameState.actedOfficers) ? [...data.gameState.actedOfficers] : []
+    actedOfficers: Array.isArray(data.gameState.actedOfficers) ? [...data.gameState.actedOfficers] : [],
+    giftedOfficers: Array.isArray(data.gameState.giftedOfficers) ? [...data.gameState.giftedOfficers] : [],
+    rankChangedOfficers: Array.isArray(data.gameState.rankChangedOfficers) ? [...data.gameState.rankChangedOfficers] : []
   };
   for (const saved of data.cities) {
     const city = getCity(saved.id);
@@ -1133,7 +1461,8 @@ function applySave(data) {
     officer.location = saved.location;
     if (saved.appears) officer.appears = saved.appears;
     officer.charm = clampStat(base.charm + savedStatDelta(saved, "charmDelta"));
-    officer.loyalty = clampStat(base.loyalty + savedStatDelta(saved, "loyaltyDelta"));
+    officer.loyalty = Math.max(0, Math.min(maxLoyalty(officer), startingLoyalty(officer) + savedStatDelta(saved, "loyaltyDelta")));
+    officer.rank = isKing(officer) ? null : (isRankId(saved.rank) ? saved.rank : "officer");
   }
   chronicle = data.chronicle.map(entry => {
     const restored = { key: entry.key, vars: { ...(entry.vars || {}) } };
@@ -1174,7 +1503,8 @@ function continueGame() {
     saveStatus: null,
     historyOpen: false,
     historyFilter: "all",
-    historyFaction: "all"
+    historyFaction: "all",
+    pendingDemoteOfficerId: null
   });
   requestOpeningView();
   return true;
@@ -1186,6 +1516,7 @@ const cityName = (id, locale) => t(`city.${id}`, null, locale);
 const officerName = (id, locale) => t(`officer.${id}`, null, locale);
 const factionName = (id, locale) => t(`faction.${id || "none"}`, null, locale);
 const sizeName = (id, locale) => t(`size.${id}`, null, locale);
+const rankName = (id, locale) => t(`rank.${id}`, null, locale);
 
 function joinList(items) {
   return items.length ? items.join(t("app.listSeparator")) : t("app.none");
@@ -1196,7 +1527,8 @@ function logText({ key, vars }) {
   if (vars.city) resolved.city = cityName(vars.city);
   if (vars.officer) resolved.officer = officerName(vars.officer);
   if (vars.size) resolved.size = sizeName(vars.size);
-  for (const field of ["income", "pay", "gold", "grown", "eaten", "troops", "pop", "max"]) {
+  if (vars.rank) resolved.rank = rankName(vars.rank);
+  for (const field of ["income", "pay", "gold", "grown", "eaten", "troops", "pop", "max", "gain", "loyalty", "loss"]) {
     if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
   }
   return t(key, resolved);
@@ -1438,11 +1770,18 @@ function renderDrawer() {
   const local = roster.filter(o => o.location === city.id);
   const elsewhere = roster.filter(o => o.location !== city.id);
   const free = here.filter(o => !o.faction);
+  $("rank-places").textContent = t("officer.rankPlaces", {
+    generals: rankPlacesHeld("general"),
+    generalsMax: rankPlacesLimit("general"),
+    seniors: rankPlacesHeld("senior"),
+    seniorsMax: rankPlacesLimit("senior")
+  });
   $("officers").innerHTML = `
     <h3 class="section-title">${h(t("officer.here", { city: cityName(city.id) }))}</h3>
     ${local.length ? local.map(officerCard).join("") : `<p class="muted">${h(t("officer.noneHere", { faction: factionName(playerFaction) }))}</p>`}
     ${free.length ? `<h3 class="section-title">${h(t("officer.free"))}</h3>${free.map(officerCard).join("")}` : ""}
     ${elsewhere.length ? `<h3 class="section-title">${h(t("officer.elsewhere"))}</h3>${elsewhere.map(officerRow).join("")}` : ""}`;
+  renderDemoteDialog();
 }
 
 const OFFICER_PICKERS = [
@@ -1626,32 +1965,77 @@ function officerLocation(o) {
   return t("officer.foreignCity", { city: name, faction: factionName(city.owner) });
 }
 
+function officerActionMeta(block, enabledText) {
+  if (block === "highestLoyalty") return t("action.highestLoyalty");
+  if (block === "doneThisMonth") return t("action.doneThisMonth");
+  if (block === "highestRank") return t("action.highestRank");
+  if (block === "noFreePlace") return t("action.noFreePlace");
+  if (block === "notEnoughGold") return t("action.officerNotEnoughGold");
+  return enabledText;
+}
+
+function officerActionsHtml(o) {
+  const giftBlockCode = giftBlock(o);
+  const promoteBlockCode = promoteBlock(o);
+  const isRanked = o.rank === "general" || o.rank === "senior";
+  const giftMeta = officerActionMeta(giftBlockCode, t("action.officerCostGain", {
+    gold: formatNumber(loyaltyConfig.gift.gold),
+    gain: giftLoyaltyGain(o)
+  }));
+  const next = nextRank(o.rank);
+  const promoteMeta = officerActionMeta(promoteBlockCode, next ? t("action.officerCostGain", {
+    gold: formatNumber(loyaltyConfig.ranks[next].gold),
+    gain: promoteLoyaltyGain(o, next)
+  }) : t("action.highestRank"));
+  const demoteBlockCode = isRanked ? demoteBlock(o) : "notRanked";
+  const loss = demoteLoyaltyLoss(o);
+  const demoteMeta = officerActionMeta(demoteBlockCode, loss > 0 ? t("action.demoteLoss", { loss }) : t("action.demoteNoLoss"));
+  return `<div class="officer-actions">
+    <button type="button" class="officer-action-btn" data-officer-action="gift" data-officer="${o.id}"${giftBlockCode ? " disabled" : ""}>
+      <span class="officer-action-label">${h(t("action.gift"))}</span>
+      <span class="officer-action-meta num">${h(giftMeta)}</span>
+    </button>
+    <button type="button" class="officer-action-btn" data-officer-action="promote" data-officer="${o.id}"${promoteBlockCode ? " disabled" : ""}>
+      <span class="officer-action-label">${h(t("action.promote"))}</span>
+      <span class="officer-action-meta num">${h(promoteMeta)}</span>
+    </button>
+    ${isRanked ? `<button type="button" class="officer-action-btn officer-action-demote" data-officer-action="demote" data-officer="${o.id}"${demoteBlockCode ? " disabled" : ""}>
+      <span class="officer-action-label">${h(t("action.demote"))}</span>
+      <span class="officer-action-meta num">${h(demoteMeta)}</span>
+    </button>` : ""}
+  </div>`;
+}
+
 function officerCard(o) {
   const color = factionColor(o.faction);
   const role = officerRole(o);
   const name = officerName(o.id);
   const other = otherLocale();
   const acted = Boolean(o.faction) && officerActedThisMonth(o.id);
+  const manageable = canManageOfficer(o);
   return `<article class="officer officer-card${acted ? " is-acted" : ""}" data-officer="${o.id}"${acted ? ` data-acted="true"` : ""} style="--faction:${color}">
-    ${officerPortrait(name, role, color)}
-    <div class="officer-body">
-      <div class="officer-head">
-        <strong class="officer-name">${h(name)}</strong>
-        <span class="muted" lang="${other}">${h(officerName(o.id, other))}</span>
-      </div>
-      <div class="officer-meta"><span class="muted">${h(t("officer.location", { role: t(`role.${role}`), city: officerLocation(o) }))}</span>${acted ? `<span class="acted-badge">${h(t("officer.actedThisMonth"))}</span>` : ""}</div>
-      <div class="officer-stats">
-        ${STATS.map(s => {
-          // Free officers serve no one, so they have no loyalty.
-          const none = s === "loyalty" && !o.faction;
-          const high = !none && o[s] >= 90;
-          return `
-          <span class="muted">${h(t(`officer.${s}`))}</span>
-          <span class="bar"><span class="${high ? "high" : ""}" style="width:${none ? 0 : o[s]}%"></span></span>
-          <span class="num${high ? " high" : ""}">${none ? h(t("officer.noLoyalty")) : o[s]}</span>`;
-        }).join("")}
+    <div class="officer-main">
+      ${officerPortrait(name, role, color)}
+      <div class="officer-body">
+        <div class="officer-head">
+          <strong class="officer-name">${h(name)}</strong>
+          <span class="muted" lang="${other}">${h(officerName(o.id, other))}</span>
+        </div>
+        <div class="officer-meta"><span class="muted">${h(t("officer.location", { role: officerRoleLabel(o), city: officerLocation(o) }))}</span>${acted ? `<span class="acted-badge">${h(t("officer.actedThisMonth"))}</span>` : ""}</div>
+        <div class="officer-stats">
+          ${STATS.map(s => {
+            // Free officers serve no one, so they have no loyalty.
+            const none = s === "loyalty" && !o.faction;
+            const high = !none && o[s] >= 90;
+            return `
+            <span class="muted">${h(t(`officer.${s}`))}</span>
+            <span class="bar"><span class="${high ? "high" : ""}" style="width:${none ? 0 : o[s]}%"></span></span>
+            <span class="num${high ? " high" : ""}">${none ? h(t("officer.noLoyalty")) : o[s]}</span>`;
+          }).join("")}
+        </div>
       </div>
     </div>
+    ${manageable ? officerActionsHtml(o) : ""}
   </article>`;
 }
 
@@ -1666,7 +2050,7 @@ function officerRow(o) {
       <span class="row-head">
         <strong class="officer-name">${h(name)}</strong>
         <svg class="role-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">${roleGlyph(role, "var(--vermilion)")}</svg>
-        <span class="muted">${h(t("officer.location", { role: t(`role.${role}`), city: officerLocation(o) }))}</span>
+        <span class="muted">${h(t("officer.location", { role: officerRoleLabel(o), city: officerLocation(o) }))}</span>
         ${acted ? `<span class="acted-badge">${h(t("officer.actedThisMonth"))}</span>` : ""}
       </span>
       <span class="row-stats num">
@@ -1929,6 +2313,103 @@ function runDevelop(cityId, kind, closeAfter, endTurnFocusId) {
   }
 }
 
+function personnelScrollTop() {
+  return oneScreen() ? $("panel-personnel").scrollTop : $("drawer-body").scrollTop;
+}
+
+function restorePersonnelScroll(top) {
+  if (oneScreen()) $("panel-personnel").scrollTop = top;
+  else $("drawer-body").scrollTop = top;
+}
+
+function officerActionButton(officerId, action) {
+  return document.querySelector(`[data-officer-action="${action}"][data-officer="${officerId}"]`);
+}
+
+function focusOfficerCard(officerId, afterAction) {
+  const card = document.querySelector(`.officer-card[data-officer="${officerId}"]`);
+  if (card) {
+    const buttons = [...card.querySelectorAll(".officer-action-btn")];
+    const start = afterAction ? buttons.findIndex(button => button.dataset.officerAction === afterAction) + 1 : 0;
+    const next = buttons.slice(Math.max(0, start)).find(button => !button.disabled) || buttons.find(button => !button.disabled);
+    if (next) {
+      next.focus({ preventScroll: true });
+      return;
+    }
+  }
+  const fallback = $("rank-places") || $("panel-personnel") || $("sheet-close");
+  if (fallback) {
+    if (!fallback.hasAttribute("tabindex")) fallback.setAttribute("tabindex", "-1");
+    fallback.focus({ preventScroll: true });
+  }
+}
+
+function runOfficerAction(officerId, actionFn, afterAction) {
+  const scroll = personnelScrollTop();
+  const result = actionFn(officerId);
+  addLog(result.messageKey, result.vars, { faction: playerFaction, kind: result.ok ? "action" : "other" });
+  saveGame();
+  render();
+  restorePersonnelScroll(scroll);
+  focusOfficerCard(officerId, afterAction);
+}
+
+function runGift(officerId) {
+  runOfficerAction(officerId, gift, "gift");
+}
+
+function runPromote(officerId) {
+  runOfficerAction(officerId, promote, "promote");
+}
+
+function runDemote(officerId) {
+  runOfficerAction(officerId, demote, null);
+}
+
+function demoteConfirmText(officer) {
+  const loss = demoteLoyaltyLoss(officer);
+  return t("action.demoteConfirm", {
+    officer: officerName(officer.id),
+    fromRank: rankName(officer.rank),
+    toRank: rankName(prevRank(officer.rank)),
+    before: officer.loyalty,
+    after: officer.loyalty - loss,
+    gold: formatNumber(loyaltyConfig.ranks[officer.rank].gold)
+  });
+}
+
+function renderDemoteDialog() {
+  const dialog = $("demote-dialog");
+  if (!dialog || !dialog.open || !ui.pendingDemoteOfficerId) return;
+  const officer = officers.find(o => o.id === ui.pendingDemoteOfficerId);
+  if (!officer || !officer.rank || officer.rank === "officer") return;
+  $("demote-confirm-text").textContent = demoteConfirmText(officer);
+}
+
+function openDemoteDialog(officerId, opener) {
+  const officer = officers.find(o => o.id === officerId);
+  if (!officer || demoteBlock(officer)) return;
+  ui.pendingDemoteOfficerId = officer.id;
+  demoteOpener = opener || document.activeElement;
+  $("demote-confirm-text").textContent = demoteConfirmText(officer);
+  $("demote-dialog").showModal();
+  $("demote-cancel").focus();
+}
+
+function closeDemoteDialog(confirmed) {
+  const officerId = ui.pendingDemoteOfficerId;
+  ui.pendingDemoteOfficerId = null;
+  if ($("demote-dialog").open) $("demote-dialog").close(confirmed ? "confirm" : "cancel");
+  if (confirmed && officerId) {
+    runDemote(officerId);
+    return;
+  }
+  const button = officerId ? officerActionButton(officerId, "demote") : null;
+  const target = button || (demoteOpener && document.contains(demoteOpener) ? demoteOpener : null);
+  if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+  demoteOpener = null;
+}
+
 function runRecruit(closeAfter) {
   const city = getCity(ui.selectedCityId);
   const result = recruit(ui.selectedCityId, resolvedRecruitAmount(city), resolvedRecruitOfficerId(ui.selectedCityId));
@@ -1992,6 +2473,13 @@ function bindInput() {
       $("faction-list").querySelector(`[data-faction="${ui.pickedFaction}"]`).focus();
       return;
     }
+    const officerAction = e.target.closest("[data-officer-action]");
+    if (officerAction && !officerAction.disabled) {
+      const officerId = officerAction.dataset.officer;
+      if (officerAction.dataset.officerAction === "gift") return runGift(officerId);
+      if (officerAction.dataset.officerAction === "promote") return runPromote(officerId);
+      if (officerAction.dataset.officerAction === "demote") return openDemoteDialog(officerId, officerAction);
+    }
     const city = e.target.closest("[data-select]");
     if (city) return selectCity(city.dataset.select, true);
     const sheetBtn = e.target.closest("button[data-sheet]");
@@ -2035,6 +2523,13 @@ function bindInput() {
   });
   $("new-game-dialog").addEventListener("close", () => {
     if ($("new-game-dialog").returnValue !== "confirm" && ui.screen === "title") $("new-game").focus();
+  });
+  $("demote-cancel").addEventListener("click", () => closeDemoteDialog(false));
+  $("demote-confirm").addEventListener("click", () => closeDemoteDialog(true));
+  $("demote-dialog").addEventListener("close", () => {
+    if ($("demote-dialog").returnValue === "confirm") return;
+    if (!ui.pendingDemoteOfficerId) return;
+    closeDemoteDialog(false);
   });
   for (const picker of OFFICER_PICKERS) {
     $(picker.select).addEventListener("change", onOfficerPickerChange);
@@ -2109,7 +2604,7 @@ function bindInput() {
   });
 
   document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || $("menu-dialog").open) return;
+    if (e.key !== "Escape" || $("menu-dialog").open || $("demote-dialog").open || $("new-game-dialog").open) return;
     if (ui.sheet) {
       e.preventDefault();
       closeSheet();
@@ -2138,6 +2633,8 @@ function bindInput() {
 document.addEventListener("DOMContentLoaded", async () => {
   await loadLocales();
   await loadOfficerStats();
+  await loadLoyalty();
+  applyStartingLoyaltyAndRanks();
   await loadCitySizes();
   ui.lang = currentLocale;
   initMap();
