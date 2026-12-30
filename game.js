@@ -161,6 +161,7 @@ const ui = {
   pickedFaction: "liu",
   selectedOfficerId: null,
   selectedRecruitOfficerId: null,
+  selectedRecruitType: "spearmen",
   recruitAmount: null,
   sheet: null,
   saveStatus: null,
@@ -228,6 +229,35 @@ const DEFAULT_LOYALTY = {
   }
 };
 let loyaltyConfig = JSON.parse(JSON.stringify(DEFAULT_LOYALTY));
+const TROOP_TYPES = ["spearmen", "cavalry", "archers"];
+const DEFAULT_TROOP_TYPES = {
+  spearmen: { extraGold: 0 },
+  cavalry: { extraGold: 5 },
+  archers: { extraGold: 2 },
+  cities: {
+    luoyang: { spearmen: 30, cavalry: 60, archers: 10 },
+    changan: { spearmen: 30, cavalry: 60, archers: 10 },
+    xuchang: { spearmen: 30, cavalry: 60, archers: 10 },
+    ye: { spearmen: 30, cavalry: 60, archers: 10 },
+    xiangyang: { spearmen: 30, cavalry: 10, archers: 60 },
+    chengdu: { spearmen: 60, cavalry: 10, archers: 30 },
+    jianye: { spearmen: 30, cavalry: 10, archers: 60 },
+    xiapi: { spearmen: 30, cavalry: 60, archers: 10 },
+    hanzhong: { spearmen: 60, cavalry: 10, archers: 30 },
+    jiangling: { spearmen: 30, cavalry: 10, archers: 60 },
+    xinye: { spearmen: 60, cavalry: 20, archers: 20 },
+    beiping: { spearmen: 30, cavalry: 60, archers: 10 },
+    tianshui: { spearmen: 20, cavalry: 70, archers: 10 },
+    hefei: { spearmen: 30, cavalry: 10, archers: 60 },
+    changsha: { spearmen: 30, cavalry: 10, archers: 60 },
+    nanyang: { spearmen: 30, cavalry: 60, archers: 10 },
+    shouchun: { spearmen: 30, cavalry: 10, archers: 60 },
+    wuwei: { spearmen: 20, cavalry: 70, archers: 10 },
+    jianning: { spearmen: 60, cavalry: 10, archers: 30 },
+    jiangzhou: { spearmen: 60, cavalry: 10, archers: 30 }
+  }
+};
+let troopTypesConfig = JSON.parse(JSON.stringify(DEFAULT_TROOP_TYPES));
 
 // Roads are two-way: the union of every city's neighbor list.
 const roads = (() => {
@@ -450,11 +480,75 @@ function availableRecruitOfficers(cityId) {
   return availableCityOfficers(cityId).sort((a, b) => b.leadership - a.leadership);
 }
 
-function recruitCostPer100(officer) {
+function officerRecruitCostPer100(officer) {
   if (!officer) return RECRUIT_COST_LOW;
   if (officer.leadership >= 80) return RECRUIT_COST_HIGH;
   if (officer.leadership >= 50) return RECRUIT_COST_MID;
   return RECRUIT_COST_LOW;
+}
+
+function troopExtraGold(type) {
+  const entry = troopTypesConfig[type];
+  return entry && isWholeNumber(entry.extraGold, 0) ? entry.extraGold : DEFAULT_TROOP_TYPES[type].extraGold;
+}
+
+function recruitCostPer100(officer, type = "spearmen") {
+  return officerRecruitCostPer100(officer) + troopExtraGold(TROOP_TYPES.includes(type) ? type : "spearmen");
+}
+
+function resolvedRecruitType() {
+  return TROOP_TYPES.includes(ui.selectedRecruitType) ? ui.selectedRecruitType : "spearmen";
+}
+
+function cheapestRecruitType() {
+  return TROOP_TYPES.reduce((best, type) => troopExtraGold(type) < troopExtraGold(best) ? type : best);
+}
+
+function minTroopExtraGold() {
+  return Math.min(...TROOP_TYPES.map(troopExtraGold));
+}
+
+function splitTroops(total, shares) {
+  const safeTotal = Number.isInteger(total) && total > 0 ? total : 0;
+  const cavalry = Math.floor((safeTotal * shares.cavalry) / 100);
+  const archers = Math.floor((safeTotal * shares.archers) / 100);
+  const spearmen = safeTotal - cavalry - archers;
+  return { spearmen, cavalry, archers };
+}
+
+function cityTroopShares(cityId) {
+  const shares = troopTypesConfig.cities && troopTypesConfig.cities[cityId];
+  if (isValidTroopShares(shares)) return shares;
+  const fallback = DEFAULT_TROOP_TYPES.cities[cityId];
+  return fallback || { spearmen: 100, cavalry: 0, archers: 0 };
+}
+
+function isValidTroopShares(entry) {
+  return isPlainObject(entry) &&
+    isWholeNumber(entry.spearmen, 0) &&
+    isWholeNumber(entry.cavalry, 0) &&
+    isWholeNumber(entry.archers, 0) &&
+    entry.spearmen + entry.cavalry + entry.archers === 100;
+}
+
+function hasMatchingUnits(city) {
+  const u = city && city.units;
+  return isPlainObject(u) &&
+    isWholeNumber(u.spearmen, 0) &&
+    isWholeNumber(u.cavalry, 0) &&
+    isWholeNumber(u.archers, 0) &&
+    u.spearmen + u.cavalry + u.archers === city.troops;
+}
+
+function ensureCityUnits(city) {
+  if (!city) return;
+  if (!hasMatchingUnits(city)) {
+    city.units = splitTroops(city.troops, cityTroopShares(city.id));
+  }
+}
+
+function ensureAllCityUnits() {
+  for (const city of cities) ensureCityUnits(city);
 }
 
 function cityRecruitPopCap(city) {
@@ -478,25 +572,32 @@ function selectedRecruitOfficer(cityId) {
 }
 
 function selectedRecruitCostPer100(cityId) {
-  return recruitCostPer100(selectedRecruitOfficer(cityId));
+  return recruitCostPer100(selectedRecruitOfficer(cityId), resolvedRecruitType());
 }
 
 function minAvailableRecruitCost(cityId) {
   const available = availableRecruitOfficers(cityId);
-  return available[0] ? recruitCostPer100(available[0]) : RECRUIT_COST_LOW;
+  const officerCost = available.length
+    ? Math.min(...available.map(officerRecruitCostPer100))
+    : RECRUIT_COST_LOW;
+  return officerCost + minTroopExtraGold();
 }
 
 function cheapestRecruitOfficerId(cityId) {
   const available = availableRecruitOfficers(cityId);
   if (!available.length) return "";
   return available.reduce((best, officer) =>
-    recruitCostPer100(officer) < recruitCostPer100(best) ? officer : best
+    officerRecruitCostPer100(officer) < officerRecruitCostPer100(best) ? officer : best
   ).id;
 }
 
-function maxRecruitable(city) {
+function maxRecruitable(city, officerId, troopType) {
   if (!city) return 0;
-  const cost = selectedRecruitCostPer100(city.id);
+  const officer = officerId === undefined
+    ? selectedRecruitOfficer(city.id)
+    : (officerId ? officers.find(o => o.id === officerId) : null);
+  const type = troopType === undefined ? resolvedRecruitType() : troopType;
+  const cost = recruitCostPer100(officer, type);
   const goldCap = Math.floor(gameState.gold / cost) * RECRUIT_STEP;
   return Math.min(cityRecruitPopCap(city), goldCap);
 }
@@ -509,16 +610,17 @@ function resolvedRecruitAmount(city) {
   return Math.min(max, Math.max(RECRUIT_STEP, stepped));
 }
 
-function recruitBlock(city, officerId) {
+function recruitBlock(city, officerId, troopType) {
   if (!city || city.owner !== playerFaction) return "notOwned";
   if (cityRecruitedThisMonth(city.id)) return "alreadyRecruited";
   if (cityRecruitPopCap(city) < RECRUIT_STEP) return "notEnoughPop";
   const officer = officerId ? officers.find(o => o.id === officerId) : null;
-  if (gameState.gold < recruitCostPer100(officer)) return "notEnoughGold";
+  const type = troopType === undefined ? resolvedRecruitType() : troopType;
+  if (gameState.gold < recruitCostPer100(officer, type)) return "notEnoughGold";
   return null;
 }
 
-function recruitNoteText(block, city, amount, max, cost) {
+function recruitNoteText(block, city, amount, max, cost, troopType) {
   if (block === "notOwned") return t("action.notOwned");
   if (block === "alreadyRecruited") return t("action.alreadyRecruited");
   if (block === "notEnoughPop") return t("action.recruitLowPop", { pop: formatNumber(RECRUIT_POP_MIN) });
@@ -526,6 +628,7 @@ function recruitNoteText(block, city, amount, max, cost) {
   return t("action.recruitCost", {
     gold: cost * (amount / RECRUIT_STEP),
     troops: formatNumber(amount),
+    type: troopTypeLowerName(troopType || resolvedRecruitType()),
     max: formatNumber(max)
   });
 }
@@ -696,11 +799,15 @@ function develop(cityId, kind = "agriculture", officerId) {
   };
 }
 
-function recruit(cityId, amount, officerId) {
+function recruit(cityId, amount, officerId, troopType) {
   const city = getCity(cityId);
   if (officerId === undefined) officerId = resolvedRecruitOfficerId(cityId);
   officerId = officerId || "";
-  const block = recruitBlock(city, officerId);
+  if (troopType === undefined) troopType = resolvedRecruitType();
+  if (!TROOP_TYPES.includes(troopType)) {
+    return { ok: false, messageKey: "log.recruitInvalidType", vars: {} };
+  }
+  const block = recruitBlock(city, officerId, troopType);
   if (block === "notOwned") {
     return { ok: false, messageKey: "log.selectOwned", vars: {} };
   }
@@ -720,7 +827,7 @@ function recruit(cityId, amount, officerId) {
     }
   }
   const officer = officerId ? officers.find(o => o.id === officerId) : null;
-  const costPer100 = recruitCostPer100(officer);
+  const costPer100 = recruitCostPer100(officer, troopType);
   const max = Math.min(cityRecruitPopCap(city), Math.floor(gameState.gold / costPer100) * RECRUIT_STEP);
   if (block === "notEnoughGold") {
     return { ok: false, messageKey: "log.recruitNotEnoughGold", vars: { gold: costPer100 } };
@@ -728,23 +835,25 @@ function recruit(cityId, amount, officerId) {
   if (!Number.isInteger(amount) || amount < RECRUIT_STEP || amount > max || amount % RECRUIT_STEP !== 0) {
     return { ok: false, messageKey: "log.recruitInvalidAmount", vars: { max } };
   }
+  ensureCityUnits(city);
   const gold = costPer100 * (amount / RECRUIT_STEP);
   gameState.gold -= gold;
   city.population -= amount;
   city.troops += amount;
+  city.units[troopType] += amount;
   gameState.recruitedCities.push(city.id);
   if (officerId) gameState.actedOfficers.push(officerId);
   if (officerId) {
     return {
       ok: true,
-      messageKey: "log.recruitedOfficer",
-      vars: { officer: officerId, troops: amount, city: city.id, gold }
+      messageKey: "log.recruitedTypeOfficer",
+      vars: { officer: officerId, troops: amount, type: troopType, city: city.id, gold }
     };
   }
   return {
     ok: true,
-    messageKey: "log.recruited",
-    vars: { troops: amount, city: city.id, gold }
+    messageKey: "log.recruitedType",
+    vars: { troops: amount, type: troopType, city: city.id, gold }
   };
 }
 
@@ -827,6 +936,21 @@ function demote(officerId) {
   };
 }
 
+function removeTroopsFromCity(city, take) {
+  ensureCityUnits(city);
+  let left = Math.min(city.troops, Math.max(0, take));
+  const order = TROOP_TYPES
+    .map((type, index) => ({ type, count: city.units[type], index }))
+    .sort((a, b) => b.count - a.count || a.index - b.index);
+  for (const { type } of order) {
+    if (left <= 0) break;
+    const drop = Math.min(city.units[type], left);
+    city.units[type] -= drop;
+    left -= drop;
+  }
+  city.troops = city.units.spearmen + city.units.cavalry + city.units.archers;
+}
+
 function removeDesertingSoldiers(leaving) {
   let remaining = leaving;
   const ranked = getPlayerCities()
@@ -835,7 +959,7 @@ function removeDesertingSoldiers(leaving) {
   for (const { city } of ranked) {
     if (remaining <= 0) break;
     const take = Math.min(city.troops, remaining);
-    city.troops -= take;
+    removeTroopsFromCity(city, take);
     remaining -= take;
   }
 }
@@ -907,6 +1031,7 @@ function newGame() {
     camera: { x: 0, y: 0, k: 1 },
     selectedOfficerId: null,
     selectedRecruitOfficerId: null,
+    selectedRecruitType: "spearmen",
     recruitAmount: null,
     sheet: null,
     saveStatus: null,
@@ -1238,7 +1363,80 @@ async function loadCitySizes() {
   const raw = await loadDataFile("data/city-sizes.json", fallback, "menu.citySizesUnreadable");
   citySizeConfig = resolveCitySizes(raw, fallback);
   applyCitySizes();
+}
+
+// ---------- Troop types ----------
+// data/troop-types.json is the live source. The fallback copy covers file://
+// loading and any missing or invalid value.
+
+function fallbackTroopTypes() {
+  return isPlainObject(window.TROOP_TYPES_FALLBACK) ? window.TROOP_TYPES_FALLBACK : DEFAULT_TROOP_TYPES;
+}
+
+function fallbackTroopExtraGold(fallback, type) {
+  const entry = isPlainObject(fallback) && isPlainObject(fallback[type]) ? fallback[type] : null;
+  if (entry && isWholeNumber(entry.extraGold, 0)) return entry.extraGold;
+  return DEFAULT_TROOP_TYPES[type].extraGold;
+}
+
+function fallbackCityTroopShares(fallback, id) {
+  const citiesMap = isPlainObject(fallback) && isPlainObject(fallback.cities) ? fallback.cities : {};
+  if (isValidTroopShares(citiesMap[id])) {
+    return { spearmen: citiesMap[id].spearmen, cavalry: citiesMap[id].cavalry, archers: citiesMap[id].archers };
+  }
+  const backup = DEFAULT_TROOP_TYPES.cities[id];
+  return { spearmen: backup.spearmen, cavalry: backup.cavalry, archers: backup.archers };
+}
+
+function resolveTroopTypes(raw, fallback) {
+  if (!isPlainObject(raw)) {
+    console.warn("troop-types: data file is not an object; using the fallback copy");
+    raw = fallback;
+  }
+  const resolved = { cities: {} };
+  for (const type of TROOP_TYPES) {
+    if (!isPlainObject(raw[type])) {
+      console.warn("troop-types: missing " + type);
+      resolved[type] = { extraGold: fallbackTroopExtraGold(fallback, type) };
+    } else if (!isWholeNumber(raw[type].extraGold, 0)) {
+      console.warn("troop-types: " + type + " extraGold is not a whole number 0 or more");
+      resolved[type] = { extraGold: fallbackTroopExtraGold(fallback, type) };
+    } else {
+      resolved[type] = { extraGold: raw[type].extraGold };
+    }
+  }
+  if (!isPlainObject(raw.cities)) {
+    console.warn("troop-types: missing cities");
+    for (const id of CITY_IDS) resolved.cities[id] = fallbackCityTroopShares(fallback, id);
+    return resolved;
+  }
+  for (const id of CITY_IDS) {
+    const entry = raw.cities[id];
+    if (entry === undefined) {
+      console.warn("troop-types: missing " + id + " shares");
+      resolved.cities[id] = fallbackCityTroopShares(fallback, id);
+    } else if (!isValidTroopShares(entry)) {
+      console.warn("troop-types: " + id + " shares must be whole numbers 0 or more adding up to 100");
+      resolved.cities[id] = fallbackCityTroopShares(fallback, id);
+    } else {
+      resolved.cities[id] = { spearmen: entry.spearmen, cavalry: entry.cavalry, archers: entry.archers };
+    }
+  }
+  return resolved;
+}
+
+function applyStartingCityData() {
+  applyCitySizes();
+  for (const city of cities) {
+    city.units = splitTroops(city.troops, cityTroopShares(city.id));
+  }
   initialCities = JSON.stringify(cities);
+}
+
+async function loadTroopTypes() {
+  const fallback = fallbackTroopTypes();
+  const raw = await loadDataFile("data/troop-types.json", fallback, "menu.troopTypesUnreadable");
+  troopTypesConfig = resolveTroopTypes(raw, fallback);
 }
 
 // ---------- Saves ----------
@@ -1312,6 +1510,10 @@ function isValidSave(data) {
       if (!isWholeNumber(city.population, 0) || !isWholeNumber(city.agriculture, 0) || city.agriculture > AGRI_MAX) return false;
       if (!isWholeNumber(city.commerce, 0) || city.commerce > COMMERCE_MAX || !isWholeNumber(city.gold, 0) || !isWholeNumber(city.troops, 0)) return false;
       if (city.size !== undefined && !isCitySize(city.size)) return false;
+      if (city.units !== undefined) {
+        if (!isPlainObject(city.units)) return false;
+        if (!isWholeNumber(city.units.spearmen, 0) || !isWholeNumber(city.units.cavalry, 0) || !isWholeNumber(city.units.archers, 0)) return false;
+      }
     }
 
     if (!Array.isArray(data.officers) || data.officers.length !== OFFICER_IDS.length) return false;
@@ -1388,16 +1590,24 @@ function buildSave() {
       giftedOfficers: [...(gameState.giftedOfficers || [])],
       rankChangedOfficers: [...(gameState.rankChangedOfficers || [])]
     },
-    cities: cities.map(city => ({
-      id: city.id,
-      owner: city.owner,
-      population: city.population,
-      agriculture: city.agriculture,
-      commerce: city.commerce,
-      gold: city.gold,
-      troops: city.troops,
-      size: city.size
-    })),
+    cities: cities.map(city => {
+      ensureCityUnits(city);
+      return {
+        id: city.id,
+        owner: city.owner,
+        population: city.population,
+        agriculture: city.agriculture,
+        commerce: city.commerce,
+        gold: city.gold,
+        troops: city.troops,
+        size: city.size,
+        units: {
+          spearmen: city.units.spearmen,
+          cavalry: city.units.cavalry,
+          archers: city.units.archers
+        }
+      };
+    }),
     officers: officers.map(officer => {
       const base = officerBaseStats[officer.id] || officer;
       const saved = {
@@ -1463,6 +1673,19 @@ function applySave(data) {
     city.gold = saved.gold;
     city.troops = saved.troops;
     if (isCitySize(saved.size)) city.size = saved.size;
+    if (isPlainObject(saved.units) &&
+        isWholeNumber(saved.units.spearmen, 0) &&
+        isWholeNumber(saved.units.cavalry, 0) &&
+        isWholeNumber(saved.units.archers, 0) &&
+        saved.units.spearmen + saved.units.cavalry + saved.units.archers === city.troops) {
+      city.units = {
+        spearmen: saved.units.spearmen,
+        cavalry: saved.units.cavalry,
+        archers: saved.units.archers
+      };
+    } else {
+      city.units = splitTroops(city.troops, cityTroopShares(city.id));
+    }
   }
   applyBaseStats();
   for (const saved of data.officers) {
@@ -1491,6 +1714,7 @@ function continueGame() {
     ui.screen = "game";
     ui.selectedOfficerId = null;
     ui.selectedRecruitOfficerId = null;
+    ui.selectedRecruitType = "spearmen";
     ui.recruitAmount = null;
     ui.historyOpen = false;
     ui.historyFilter = "all";
@@ -1509,6 +1733,7 @@ function continueGame() {
     camera: { x: 0, y: 0, k: 1 },
     selectedOfficerId: null,
     selectedRecruitOfficerId: null,
+    selectedRecruitType: "spearmen",
     recruitAmount: null,
     sheet: null,
     saveStatus: null,
@@ -1528,6 +1753,8 @@ const officerName = (id, locale) => t(`officer.${id}`, null, locale);
 const factionName = (id, locale) => t(`faction.${id || "none"}`, null, locale);
 const sizeName = (id, locale) => t(`size.${id}`, null, locale);
 const rankName = (id, locale) => t(`rank.${id}`, null, locale);
+const troopTypeName = (id, locale) => t(`troop.${id}`, null, locale);
+const troopTypeLowerName = (id, locale) => t(`troop.${id}Lower`, null, locale);
 
 function joinList(items) {
   return items.length ? items.join(t("app.listSeparator")) : t("app.none");
@@ -1539,6 +1766,7 @@ function logText({ key, vars }) {
   if (vars.officer) resolved.officer = officerName(vars.officer);
   if (vars.size) resolved.size = sizeName(vars.size);
   if (vars.rank) resolved.rank = rankName(vars.rank);
+  if (vars.type) resolved.type = troopTypeLowerName(vars.type);
   for (const field of ["income", "pay", "gold", "grown", "eaten", "troops", "pop", "max", "gain", "loyalty", "loss"]) {
     if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
   }
@@ -1590,6 +1818,7 @@ function placeHistoryView() {
 }
 
 function render() {
+  ensureAllCityUnits();
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-label]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); });
   renderLanguageToggles();
@@ -1714,6 +1943,7 @@ function renderDrawer() {
     <dl class="stats">
       ${statRow("city.population", formatNumber(city.population))}
       ${statRow("city.troops", formatNumber(city.troops))}
+      <div class="stat-row stat-row-wide stat-row-army"><dt>${h(t("city.army"))}</dt><dd class="num">${h(t("city.armyValue", { spearmen: formatNumber(city.units.spearmen), cavalry: formatNumber(city.units.cavalry), archers: formatNumber(city.units.archers) }))}</dd></div>
       ${statRow("city.agriculture", formatNumber(city.agriculture), city.agriculture)}
       ${statRow("city.commerce", formatNumber(city.commerce), city.commerce)}
       ${owned ? growthRow(city) : ""}
@@ -1860,7 +2090,7 @@ function onOfficerPickerChange(event) {
 
 function recruitOfficerOptionsHtml(cityId) {
   const options = availableRecruitOfficers(cityId).map(officer => {
-    const cost = recruitCostPer100(officer);
+    const cost = officerRecruitCostPer100(officer);
     return `<option value="${h(officer.id)}">${h(t("action.recruitOfficerOption", {
       name: officerName(officer.id),
       leadership: officer.leadership,
@@ -1869,6 +2099,13 @@ function recruitOfficerOptionsHtml(cityId) {
   });
   options.push(`<option value="">${h(t("action.recruitNoOfficer", { cost: RECRUIT_COST_LOW }))}</option>`);
   return options.join("");
+}
+
+function recruitTypeOptionsHtml(officer) {
+  return TROOP_TYPES.map(type => `<option value="${h(type)}">${h(t("action.recruitTypeOption", {
+    type: troopTypeName(type),
+    cost: formatNumber(recruitCostPer100(officer, type))
+  }))}</option>`).join("");
 }
 
 function recruitAmountOptionsHtml(max) {
@@ -1883,10 +2120,12 @@ function recruitAmountOptionsHtml(max) {
 function renderRecruitPanel(city) {
   const owned = Boolean(city && city.owner === playerFaction);
   const officerId = owned ? resolvedRecruitOfficerId(city.id) : "";
-  const cost = owned ? recruitCostPer100(officerId ? officers.find(o => o.id === officerId) : null) : RECRUIT_COST_LOW;
+  const officer = officerId ? officers.find(o => o.id === officerId) : null;
+  const troopType = resolvedRecruitType();
+  const cost = owned ? recruitCostPer100(officer, troopType) : RECRUIT_COST_LOW;
   const max = owned ? maxRecruitable(city) : 0;
   const amount = owned ? resolvedRecruitAmount(city) : 0;
-  const block = recruitBlock(city, officerId);
+  const block = recruitBlock(city, officerId, troopType);
   const officerLocked = !owned || cityRecruitedThisMonth(city.id) || cityRecruitPopCap(city) < RECRUIT_STEP ||
     gameState.gold < minAvailableRecruitCost(city.id);
   const controlsLocked = Boolean(block);
@@ -1898,6 +2137,7 @@ function renderRecruitPanel(city) {
   }) : "";
 
   $("recruit-officer-wrap").hidden = !owned;
+  $("recruit-type-wrap").hidden = !owned;
   $("recruit-amount-wrap").hidden = !owned;
 
   const officerSelect = $("recruit-officer");
@@ -1905,6 +2145,12 @@ function renderRecruitPanel(city) {
   if (officerSelect.innerHTML !== officerHtml) officerSelect.innerHTML = officerHtml;
   officerSelect.value = officerId;
   officerSelect.disabled = officerLocked;
+
+  const typeSelect = $("recruit-type");
+  const typeHtml = owned ? recruitTypeOptionsHtml(officer) : "";
+  if (typeSelect.innerHTML !== typeHtml) typeSelect.innerHTML = typeHtml;
+  typeSelect.value = troopType;
+  typeSelect.disabled = officerLocked;
 
   const amountSelect = $("recruit-amount");
   const amountHtml = recruitAmountOptionsHtml(max);
@@ -1915,7 +2161,7 @@ function renderRecruitPanel(city) {
   $("recruit-minus").disabled = controlsLocked || amount <= RECRUIT_STEP;
   $("recruit-plus").disabled = controlsLocked || amount >= max || max < RECRUIT_STEP;
   $("recruit-btn").disabled = controlsLocked;
-  $("recruit-note").textContent = recruitNoteText(block, city, amount, max, cost);
+  $("recruit-note").textContent = recruitNoteText(block, city, amount, max, cost, troopType);
 }
 
 function updateRecruitControls() {
@@ -1924,6 +2170,11 @@ function updateRecruitControls() {
 
 function onRecruitOfficerChange(event) {
   ui.selectedRecruitOfficerId = event.target.value;
+  updateRecruitControls();
+}
+
+function onRecruitTypeChange(event) {
+  ui.selectedRecruitType = TROOP_TYPES.includes(event.target.value) ? event.target.value : "spearmen";
   updateRecruitControls();
 }
 
@@ -2297,6 +2548,7 @@ function selectCity(id, fromList) {
   ui.selectedCityId = id;
   ui.selectedOfficerId = null;
   ui.selectedRecruitOfficerId = null;
+  ui.selectedRecruitType = "spearmen";
   ui.recruitAmount = null;
   if (oneScreen() && fromList) {
     ui.sheet = null;
@@ -2424,11 +2676,12 @@ function closeDemoteDialog(confirmed) {
 
 function runRecruit(closeAfter) {
   const city = getCity(ui.selectedCityId);
-  const result = recruit(ui.selectedCityId, resolvedRecruitAmount(city), resolvedRecruitOfficerId(ui.selectedCityId));
+  const result = recruit(ui.selectedCityId, resolvedRecruitAmount(city), resolvedRecruitOfficerId(ui.selectedCityId), resolvedRecruitType());
   addLog(result.messageKey, result.vars, { faction: playerFaction, kind: result.ok ? "action" : "other" });
   saveGame();
   if (result.ok) {
     ui.selectedRecruitOfficerId = null;
+    ui.selectedRecruitType = "spearmen";
     ui.recruitAmount = null;
   }
   if (closeAfter) ui.sheet = null;
@@ -2454,7 +2707,7 @@ const UNUSED_ACTION_CHECKS = [
     id: "recruit",
     labelKey: "action.unusedRecruit",
     unused(city) {
-      return recruitBlock(city, cheapestRecruitOfficerId(city.id)) === null;
+      return recruitBlock(city, cheapestRecruitOfficerId(city.id), cheapestRecruitType()) === null;
     }
   }
 ];
@@ -2539,6 +2792,7 @@ function runEndTurn(closeAfter, keepFocusId) {
   saveGame();
   ui.selectedOfficerId = null;
   ui.selectedRecruitOfficerId = null;
+  ui.selectedRecruitType = "spearmen";
   ui.recruitAmount = null;
   if (closeAfter) ui.sheet = null;
   render();
@@ -2628,6 +2882,7 @@ function bindInput() {
     $(picker.select).addEventListener("change", onOfficerPickerChange);
   }
   $("recruit-officer").addEventListener("change", onRecruitOfficerChange);
+  $("recruit-type").addEventListener("change", onRecruitTypeChange);
   $("recruit-amount").addEventListener("change", onRecruitAmountChange);
   $("recruit-minus").addEventListener("click", () => stepRecruitAmount(-RECRUIT_STEP));
   $("recruit-plus").addEventListener("click", () => stepRecruitAmount(RECRUIT_STEP));
@@ -2736,6 +2991,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadLoyalty();
   applyStartingLoyaltyAndRanks();
   await loadCitySizes();
+  await loadTroopTypes();
+  applyStartingCityData();
   ui.lang = currentLocale;
   initMap();
   bindInput();
