@@ -292,6 +292,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .city-details { border-top: 4px solid var(--faction); }
 .eyebrow { font-size: var(--fs-min); letter-spacing: 0.05em; color: var(--ink-soft); }
 .city-head { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-1) 0 var(--sp-2); }
+.city-head > div { min-width: 0; }
 .city-icon { display: grid; justify-items: center; gap: 2px; flex: none; overflow: visible; }
 .city-icon svg { overflow: visible; }
 .troop-badge { background: var(--ink); color: var(--parchment); font-size: var(--fs-min); line-height: 1.4; padding: 0 var(--sp-1); border-radius: 2px; white-space: nowrap; }
@@ -300,10 +301,13 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .stats { margin: 0; }
 .stat-row { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--sp-3); padding: 2px 0; border-bottom: 1px dotted var(--line); font-size: 14px; }
 .stat-row dt { color: var(--ink-soft); }
-.stat-row dd { margin: 0; text-align: right; font-weight: 600; }
+.stat-row dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; overflow-wrap: break-word; }
 .stat-row .bar { grid-column: 1 / -1; margin: 2px 0; }
 .stat-row-wide { grid-column: 1 / -1; }
 .stat-row .bar > span { background: var(--faction); }
+.stat-row .bar > span.high { background: var(--vermilion); }
+.stat-row-growth dt { white-space: nowrap; }
+.stat-row-growth.is-ready dd { color: var(--vermilion); }
 .bar { display: block; height: 5px; background: var(--parchment-deep); border-radius: 3px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--ink); }
 .bar > span.high { background: var(--vermilion); }
@@ -1307,6 +1311,13 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .city-quick.has-end-turn-warning #develop-quick-note { display: none; }
   .title-screen.has-data-notice .title-subtitle { display: none; }
   .title-screen.has-data-notice .title-notice { padding: 4px var(--sp-2); line-height: 1.35; }
+  .title-screen.has-multiple-notices { row-gap: 4px; padding: 4px 10px; }
+  .title-screen.has-multiple-notices .title-other { display: none; }
+  .title-screen.has-multiple-notices .game-title { font-size: 20px; }
+  .title-screen.has-multiple-notices .title-notice { padding: 2px var(--sp-2); line-height: 1.25; }
+  .title-screen.has-multiple-notices .title-actions .large { min-height: 44px; }
+  .title-screen.has-multiple-notices .lang-toggle { min-height: 44px; }
+  .title-screen.has-multiple-notices .lang-btn { min-height: 44px; }
 }
 
 /* Very small windows, or enlarged text: allow the page to scroll instead of clipping. */
