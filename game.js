@@ -138,7 +138,8 @@ const initialOfficers = JSON.stringify(officers);
 let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
 const START_MONTH = 7;
-let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, actedCities: [] };
+const START_FOOD = 6000;
+let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [] };
 let chronicle = []; // newest first: { key, vars }
 let gameInProgress = false; // true after New Game or Continue, while this page stays open
 
@@ -167,8 +168,11 @@ let lastLayoutKey = "";
 const DEVELOP_COST = 100;
 const DEVELOP_GAIN = 3;
 const AGRI_MAX = 100;
+const COMMERCE_MAX = 100;
 const INCOME_PER_COMMERCE = 5;
 const ARMY_PAY_PER_THOUSAND = 10;
+const FOOD_PER_AGRI = 200;
+const FOOD_PER_SOLDIER = 1;
 const TABS = ["domestic", "military", "personnel", "diplomacy"];
 const STATS = ["leadership", "force", "intelligence", "loyalty"];
 
@@ -232,16 +236,59 @@ function cityArmyPay(city) {
   return Math.floor(city.troops / 1000) * ARMY_PAY_PER_THOUSAND;
 }
 
+function cityFoodGrown(city) {
+  return city.agriculture * FOOD_PER_AGRI;
+}
+
+function cityFoodEaten(city) {
+  return city.troops * FOOD_PER_SOLDIER;
+}
+
 function cityActedThisMonth(cityId) {
   return gameState.actedCities.includes(cityId);
 }
 
-function developBlock(city) {
+function isFactionId(id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(factions, id);
+}
+
+function developBlock(city, kind) {
   if (!city || city.owner !== playerFaction) return "notOwned";
-  if (city.agriculture >= AGRI_MAX) return "agriMax";
+  if (kind === "agriculture" && city.agriculture >= AGRI_MAX) return "agriMax";
+  if (kind === "commerce" && city.commerce >= COMMERCE_MAX) return "commerceMax";
   if (cityActedThisMonth(city.id)) return "alreadyDeveloped";
   if (gameState.gold < DEVELOP_COST) return "notEnoughGold";
   return null;
+}
+
+function developNoteText(block, kind) {
+  if (block === "notOwned") return t("action.notOwned");
+  if (block === "agriMax") return t("action.agriMax", { max: AGRI_MAX });
+  if (block === "commerceMax") return t("action.commerceMax", { max: COMMERCE_MAX });
+  if (block === "alreadyDeveloped") return t("action.alreadyDeveloped");
+  if (block === "notEnoughGold") return t("action.notEnoughGold", { gold: DEVELOP_COST });
+  return t(kind === "commerce" ? "action.developCommerceCost" : "action.developAgriCost", {
+    gold: DEVELOP_COST,
+    gain: DEVELOP_GAIN
+  });
+}
+
+function developSummaryNote(agriBlock, commerceBlock) {
+  if (agriBlock === "notOwned" || commerceBlock === "notOwned") return t("action.notOwned");
+  if (
+    (agriBlock === "alreadyDeveloped" && commerceBlock === "alreadyDeveloped") ||
+    (agriBlock === "agriMax" && commerceBlock === "alreadyDeveloped") ||
+    (agriBlock === "alreadyDeveloped" && commerceBlock === "commerceMax")
+  ) return t("action.alreadyDeveloped");
+  if (
+    (agriBlock === "notEnoughGold" && commerceBlock === "notEnoughGold") ||
+    (agriBlock === "agriMax" && commerceBlock === "notEnoughGold") ||
+    (agriBlock === "notEnoughGold" && commerceBlock === "commerceMax")
+  ) return t("action.notEnoughGold", { gold: DEVELOP_COST });
+  if (agriBlock === "agriMax" && commerceBlock === "commerceMax") return t("action.developBothMax", { max: AGRI_MAX });
+  if (agriBlock === "agriMax") return t("action.agriMax", { max: AGRI_MAX });
+  if (commerceBlock === "commerceMax") return t("action.commerceMax", { max: COMMERCE_MAX });
+  return t("action.developQuickCost", { gold: DEVELOP_COST, gain: DEVELOP_GAIN });
 }
 
 // Only End Turn advances the calendar. Future actions should not call this.
@@ -256,14 +303,17 @@ function advanceMonth() {
 
 // ---------- Actions (change state, return a result, never touch the DOM) ----------
 
-function develop(cityId) {
+function develop(cityId, kind = "agriculture") {
   const city = getCity(cityId);
-  const block = developBlock(city);
+  const block = developBlock(city, kind);
   if (block === "notOwned") {
     return { ok: false, messageKey: "log.selectOwned", vars: {} };
   }
   if (block === "agriMax") {
     return { ok: false, messageKey: "log.agriMax", vars: { city: city.id, max: AGRI_MAX } };
+  }
+  if (block === "commerceMax") {
+    return { ok: false, messageKey: "log.commerceMax", vars: { city: city.id, max: COMMERCE_MAX } };
   }
   if (block === "alreadyDeveloped") {
     return { ok: false, messageKey: "log.alreadyDeveloped", vars: { city: city.id } };
@@ -272,9 +322,17 @@ function develop(cityId) {
     return { ok: false, messageKey: "log.notEnoughGold", vars: {} };
   }
   gameState.gold -= DEVELOP_COST;
+  let gain;
+  if (kind === "commerce") {
+    const commerceBefore = city.commerce;
+    city.commerce = Math.min(COMMERCE_MAX, city.commerce + DEVELOP_GAIN);
+    gain = city.commerce - commerceBefore;
+    gameState.actedCities.push(city.id);
+    return { ok: true, messageKey: "log.developedCommerce", vars: { city: city.id, gain, gold: DEVELOP_COST } };
+  }
   const agricultureBefore = city.agriculture;
   city.agriculture = Math.min(AGRI_MAX, city.agriculture + DEVELOP_GAIN);
-  const gain = city.agriculture - agricultureBefore;
+  gain = city.agriculture - agricultureBefore;
   gameState.actedCities.push(city.id);
   return { ok: true, messageKey: "log.developed", vars: { city: city.id, gain, gold: DEVELOP_COST } };
 }
@@ -282,18 +340,23 @@ function develop(cityId) {
 function endTurn() {
   let income = 0;
   let pay = 0;
+  let grown = 0;
+  let eaten = 0;
   for (const city of getPlayerCities()) {
     income += cityIncome(city);
     pay += cityArmyPay(city);
+    grown += cityFoodGrown(city);
+    eaten += cityFoodEaten(city);
     city.population = city.population + Math.floor(city.population * 5 / 1000);
   }
   gameState.gold = Math.max(0, gameState.gold + income - pay);
+  gameState.food = Math.max(0, gameState.food + grown - eaten);
   advanceMonth();
   gameState.actedCities = [];
   return {
     ok: true,
-    messageKey: "log.endTurn",
-    vars: { income, pay, year: gameState.year, month: gameState.month }
+    messageKey: "log.endTurnFood",
+    vars: { income, pay, grown, eaten, year: gameState.year, month: gameState.month }
   };
 }
 
@@ -301,7 +364,7 @@ function newGame() {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
   playerFaction = "liu";
-  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, actedCities: [] };
+  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [] };
   chronicle = [];
   gameInProgress = true;
   addLog("log.welcome");
@@ -338,7 +401,7 @@ function isWholeNumber(value, min) {
 function isValidSave(data) {
   try {
     if (!isPlainObject(data) || data.version !== SAVE_VERSION) return false;
-    if (!factions[data.playerFaction]) return false;
+    if (!isFactionId(data.playerFaction)) return false;
 
     const state = data.gameState;
     if (!isPlainObject(state)) return false;
@@ -346,6 +409,7 @@ function isValidSave(data) {
     if (!isWholeNumber(state.month, 1) || state.month > 12) return false;
     if (!isWholeNumber(state.turn, 1)) return false;
     if (!isWholeNumber(state.gold, 0)) return false;
+    if (state.food !== undefined && !isWholeNumber(state.food, 0)) return false;
     if (!Array.isArray(state.actedCities)) return false;
     const acted = new Set();
     for (const id of state.actedCities) {
@@ -358,9 +422,9 @@ function isValidSave(data) {
     for (const city of data.cities) {
       if (!isPlainObject(city) || typeof city.id !== "string" || !CITY_IDS.includes(city.id) || seenCities.has(city.id)) return false;
       seenCities.add(city.id);
-      if (city.owner !== null && !factions[city.owner]) return false;
+      if (city.owner !== null && !isFactionId(city.owner)) return false;
       if (!isWholeNumber(city.population, 0) || !isWholeNumber(city.agriculture, 0) || city.agriculture > AGRI_MAX) return false;
-      if (!isWholeNumber(city.commerce, 0) || !isWholeNumber(city.gold, 0) || !isWholeNumber(city.troops, 0)) return false;
+      if (!isWholeNumber(city.commerce, 0) || city.commerce > COMMERCE_MAX || !isWholeNumber(city.gold, 0) || !isWholeNumber(city.troops, 0)) return false;
     }
 
     if (!Array.isArray(data.officers) || data.officers.length !== OFFICER_IDS.length) return false;
@@ -368,7 +432,7 @@ function isValidSave(data) {
     for (const officer of data.officers) {
       if (!isPlainObject(officer) || typeof officer.id !== "string" || !OFFICER_IDS.includes(officer.id) || seenOfficers.has(officer.id)) return false;
       seenOfficers.add(officer.id);
-      if (officer.faction !== null && !factions[officer.faction]) return false;
+      if (officer.faction !== null && !isFactionId(officer.faction)) return false;
       if (typeof officer.location !== "string" || !CITY_IDS.includes(officer.location)) return false;
       if (!isWholeNumber(officer.leadership, 0) || !isWholeNumber(officer.force, 0)) return false;
       if (!isWholeNumber(officer.intelligence, 0) || !isWholeNumber(officer.loyalty, 0)) return false;
@@ -423,6 +487,7 @@ function buildSave() {
       month: gameState.month,
       turn: gameState.turn,
       gold: gameState.gold,
+      food: gameState.food,
       actedCities: [...gameState.actedCities]
     },
     cities: cities.map(city => ({
@@ -470,6 +535,7 @@ function applySave(data) {
     month: data.gameState.month,
     turn: data.gameState.turn,
     gold: data.gameState.gold,
+    food: data.gameState.food === undefined ? START_FOOD : data.gameState.food,
     actedCities: [...data.gameState.actedCities]
   };
   for (const saved of data.cities) {
@@ -529,7 +595,7 @@ function joinList(items) {
 function logText({ key, vars }) {
   const resolved = { ...vars };
   if (vars.city) resolved.city = cityName(vars.city);
-  for (const field of ["income", "pay", "gold"]) {
+  for (const field of ["income", "pay", "gold", "grown", "eaten"]) {
     if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
   }
   return t(key, resolved);
@@ -561,7 +627,7 @@ function syncLayoutChrome() {
 function placeCityDetails() {
   const details = $("city-details");
   if (cityPanelLayout() && ui.screen === "game") {
-    $("city-rail").insertBefore(details, $("city-rail-actions"));
+    $("city-rail").insertBefore(details, $("city-rail-controls"));
   } else if (details.parentElement !== $("drawer-body")) {
     $("drawer-body").insertBefore(details, $("tabs"));
   }
@@ -636,17 +702,17 @@ function renderTopBar() {
     <strong class="status-year num">${h(t("hud.yearMonth", { year: gameState.year, month: gameState.month }))}</strong>
     <span class="num" id="status-turn">${h(t("hud.turnValue", { turn: gameState.turn }))}</span>
     <span class="num" id="status-gold">${h(t("hud.goldValue", { gold: formatNumber(gameState.gold) }))}</span>
-    <span class="status-food">${h(t("hud.foodValue"))}</span>`;
+    <span class="num status-food" id="status-food">${h(t("hud.foodValue", { food: formatNumber(gameState.food) }))}</span>`;
   const player = `<span class="swatch" style="background:${factionColor(playerFaction)}"></span>${h(t("hud.player", { faction: factionName(playerFaction) }))}`;
   $("player-info").innerHTML = player;
   $("menu-player").innerHTML = player;
-  $("menu-food").textContent = t("hud.foodValue");
+  $("menu-food").textContent = t("hud.foodValue", { food: formatNumber(gameState.food) });
   $("menu-hint").textContent = t("map.hintNarrowZoomed");
 }
 
-function statRow(labelKey, value, pct) {
+function statRow(labelKey, value, pct, wide) {
   const bar = pct === undefined ? "" : `<div class="bar"><span style="width:${pct}%"></span></div>`;
-  return `<div class="stat-row"><dt>${h(t(labelKey))}</dt><dd class="num">${h(value)}</dd>${bar}</div>`;
+  return `<div class="stat-row${wide ? " stat-row-wide" : ""}"><dt>${h(t(labelKey))}</dt><dd class="num">${h(value)}</dd>${bar}</div>`;
 }
 
 function renderDrawer() {
@@ -669,18 +735,20 @@ function renderDrawer() {
         <h2 class="city-name">${h(cityName(city.id))}</h2>
         <div class="muted">${h(t("city.subtitle", { other: cityName(city.id, other), tier: t(`tier.${tier}`) }))}</div>
         ${city.periodName ? `<div class="muted period-name">${h(t(`period.${city.id}`))}</div>` : ""}
+        <div class="holder-badge">${h(t("city.holder", { faction: factionName(city.owner) }))}</div>
       </div>
     </div>
-    <div class="holder-badge">${h(t("city.holder", { faction: factionName(city.owner) }))}</div>
     <dl class="stats">
       ${statRow("city.population", formatNumber(city.population))}
+      ${statRow("city.troops", formatNumber(city.troops))}
       ${statRow("city.agriculture", formatNumber(city.agriculture), city.agriculture)}
       ${statRow("city.commerce", formatNumber(city.commerce), city.commerce)}
-      ${statRow("city.troops", formatNumber(city.troops))}
       ${owned ? statRow("city.income", t("city.incomeValue", { gold: formatNumber(cityIncome(city)) })) : ""}
       ${owned ? statRow("city.armyPay", t("city.armyPayValue", { gold: formatNumber(cityArmyPay(city)) })) : ""}
-      ${statRow("city.roads", joinList(roadsOf(city.id).map(id => cityName(id))))}
-      ${statRow("city.officersHere", joinList(here.map(o => (o.faction ? officerName(o.id) : t("officer.freeName", { name: officerName(o.id) })))))}
+      ${owned ? statRow("city.foodGrown", t("city.foodGrownValue", { food: formatNumber(cityFoodGrown(city)) })) : ""}
+      ${owned ? statRow("city.foodEaten", t("city.foodEatenValue", { food: formatNumber(cityFoodEaten(city)) })) : ""}
+      ${statRow("city.roads", joinList(roadsOf(city.id).map(id => cityName(id))), undefined, true)}
+      ${statRow("city.officersHere", joinList(here.map(o => (o.faction ? officerName(o.id) : t("officer.freeName", { name: officerName(o.id) })))), undefined, true)}
     </dl>`;
 
   for (const tab of TABS) {
@@ -695,23 +763,20 @@ function renderDrawer() {
   }
 
   // Domestic
-  const developBlockReason = developBlock(city);
-  const developDisabled = Boolean(developBlockReason);
-  const developNote = developBlockReason === "notOwned"
-    ? t("action.notOwned")
-    : developBlockReason === "agriMax"
-      ? t("action.agriMax", { max: AGRI_MAX })
-      : developBlockReason === "alreadyDeveloped"
-        ? t("action.alreadyDeveloped")
-        : developBlockReason === "notEnoughGold"
-          ? t("action.notEnoughGold", { gold: DEVELOP_COST })
-          : t("action.developCost", { gold: DEVELOP_COST, gain: DEVELOP_GAIN });
-  $("develop").disabled = developDisabled;
-  $("develop-quick").disabled = developDisabled;
-  $("develop-rail").disabled = developDisabled;
-  $("develop-note").textContent = developNote;
-  $("develop-quick-note").textContent = developNote;
-  $("develop-rail-note").textContent = developNote;
+  const agriBlock = developBlock(city, "agriculture");
+  const commerceBlock = developBlock(city, "commerce");
+  const summaryNote = developSummaryNote(agriBlock, commerceBlock);
+  $("domestic-food").textContent = t("hud.foodValue", { food: formatNumber(gameState.food) });
+  $("develop-agri").disabled = Boolean(agriBlock);
+  $("develop-commerce").disabled = Boolean(commerceBlock);
+  $("develop-agri-quick").disabled = Boolean(agriBlock);
+  $("develop-commerce-quick").disabled = Boolean(commerceBlock);
+  $("develop-agri-rail").disabled = Boolean(agriBlock);
+  $("develop-commerce-rail").disabled = Boolean(commerceBlock);
+  $("develop-agri-note").textContent = developNoteText(agriBlock, "agriculture");
+  $("develop-commerce-note").textContent = developNoteText(commerceBlock, "commerce");
+  $("develop-quick-note").textContent = summaryNote;
+  $("develop-rail-note").textContent = summaryNote;
   $("end-turn").disabled = false;
   $("end-turn-quick").disabled = false;
   $("end-turn-rail").disabled = false;
@@ -881,12 +946,18 @@ function switchLanguage(code) {
   render();
 }
 
-function runDevelop(cityId, closeAfter) {
-  const result = develop(cityId);
+function runDevelop(cityId, kind, closeAfter, endTurnFocusId) {
+  const result = develop(cityId, kind);
   addLog(result.messageKey, result.vars);
   saveGame();
   if (closeAfter) ui.sheet = null;
   render();
+  if (closeAfter && sheetOpener && typeof sheetOpener.focus === "function") {
+    sheetOpener.focus();
+    sheetOpener = null;
+  } else if (result.ok && endTurnFocusId && $(endTurnFocusId)) {
+    $(endTurnFocusId).focus({ preventScroll: true });
+  }
 }
 
 function runEndTurn(closeAfter, keepFocusId) {
@@ -905,7 +976,7 @@ function runEndTurn(closeAfter, keepFocusId) {
 
 // Kept for anything that still drives the hidden #city-select.
 function developCity() {
-  runDevelop($("city-select").value);
+  runDevelop($("city-select").value, "agriculture");
 }
 
 function bindInput() {
@@ -963,9 +1034,12 @@ function bindInput() {
   $("new-game-dialog").addEventListener("close", () => {
     if ($("new-game-dialog").returnValue !== "confirm" && ui.screen === "title") $("new-game").focus();
   });
-  $("develop").addEventListener("click", () => runDevelop(ui.selectedCityId, oneScreen()));
-  $("develop-quick").addEventListener("click", () => runDevelop(ui.selectedCityId));
-  $("develop-rail").addEventListener("click", () => runDevelop(ui.selectedCityId));
+  $("develop-agri").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", oneScreen(), "end-turn"));
+  $("develop-commerce").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", oneScreen(), "end-turn"));
+  $("develop-agri-quick").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", false, "end-turn-quick"));
+  $("develop-commerce-quick").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", false, "end-turn-quick"));
+  $("develop-agri-rail").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", false, "end-turn-rail"));
+  $("develop-commerce-rail").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", false, "end-turn-rail"));
   $("end-turn").addEventListener("click", () => runEndTurn(oneScreen()));
   $("end-turn-quick").addEventListener("click", () => runEndTurn(false, "end-turn-quick"));
   $("end-turn-rail").addEventListener("click", () => runEndTurn(false, "end-turn-rail"));
