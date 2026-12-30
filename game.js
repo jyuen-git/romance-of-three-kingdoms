@@ -41,99 +41,100 @@ const cities = [
 ];
 
 // faction: null marks a free officer. appears: the year an officer first shows up.
+// Stats live in data/officer-stats.json and are applied at startup.
 const officers = [
   // Cao Cao
-  { id: "cc", faction: "cao", leadership: 92, force: 72, intelligence: 91, loyalty: 100, location: "xuchang" },
-  { id: "xhd", faction: "cao", leadership: 85, force: 90, intelligence: 60, loyalty: 95, location: "luoyang" },
-  { id: "xhy", faction: "cao", leadership: 82, force: 88, intelligence: 58, loyalty: 90, location: "xuchang" },
-  { id: "cr", faction: "cao", leadership: 84, force: 80, intelligence: 65, loyalty: 92, location: "xuchang" },
-  { id: "zl", faction: "cao", leadership: 88, force: 89, intelligence: 70, loyalty: 88, location: "xuchang" },
-  { id: "xc", faction: "cao", leadership: 70, force: 97, intelligence: 40, loyalty: 90, location: "xuchang" },
-  { id: "gj", faction: "cao", leadership: 60, force: 30, intelligence: 98, loyalty: 85, location: "xuchang" },
-  { id: "xy", faction: "cao", leadership: 75, force: 35, intelligence: 96, loyalty: 90, location: "xuchang" },
-  { id: "yj", faction: "cao", leadership: 80, force: 85, intelligence: 55, loyalty: 85, location: "xuchang" },
-  { id: "zyao", faction: "cao", leadership: 70, force: 35, intelligence: 88, loyalty: 85, location: "changan" },
-  { id: "yjin", faction: "cao", leadership: 84, force: 80, intelligence: 70, loyalty: 85, location: "xuchang" },
-  { id: "lfu", faction: "cao", leadership: 68, force: 40, intelligence: 80, loyalty: 88, location: "hefei" },
-  { id: "ga", faction: "cao", leadership: 72, force: 80, intelligence: 50, loyalty: 70, location: "xuchang" },
+  { id: "cc", faction: "cao", location: "xuchang" },
+  { id: "xhd", faction: "cao", location: "luoyang" },
+  { id: "xhy", faction: "cao", location: "xuchang" },
+  { id: "cr", faction: "cao", location: "xuchang" },
+  { id: "zl", faction: "cao", location: "xuchang" },
+  { id: "xc", faction: "cao", location: "xuchang" },
+  { id: "gj", faction: "cao", location: "xuchang" },
+  { id: "xy", faction: "cao", location: "xuchang" },
+  { id: "yj", faction: "cao", location: "xuchang" },
+  { id: "zyao", faction: "cao", location: "changan" },
+  { id: "yjin", faction: "cao", location: "xuchang" },
+  { id: "lfu", faction: "cao", location: "hefei" },
+  { id: "ga", faction: "cao", location: "xuchang" },
 
   // Liu Bei
-  { id: "lb", faction: "liu", leadership: 88, force: 70, intelligence: 75, loyalty: 100, location: "xinye" },
-  { id: "gy", faction: "liu", leadership: 90, force: 97, intelligence: 75, loyalty: 100, location: "xinye" },
-  { id: "zf", faction: "liu", leadership: 82, force: 98, intelligence: 40, loyalty: 100, location: "xinye" },
-  { id: "zy", faction: "liu", leadership: 88, force: 96, intelligence: 75, loyalty: 95, location: "xinye" },
-  { id: "mz", faction: "liu", leadership: 45, force: 35, intelligence: 75, loyalty: 95, location: "xinye" },
-  { id: "mf", faction: "liu", leadership: 60, force: 62, intelligence: 45, loyalty: 75, location: "xinye" },
-  { id: "sqian", faction: "liu", leadership: 40, force: 30, intelligence: 80, loyalty: 92, location: "xinye" },
-  { id: "jy", faction: "liu", leadership: 40, force: 35, intelligence: 78, loyalty: 92, location: "xinye" },
-  { id: "cd", faction: "liu", leadership: 78, force: 82, intelligence: 55, loyalty: 95, location: "xinye" },
+  { id: "lb", faction: "liu", location: "xinye" },
+  { id: "gy", faction: "liu", location: "xinye" },
+  { id: "zf", faction: "liu", location: "xinye" },
+  { id: "zy", faction: "liu", location: "xinye" },
+  { id: "mz", faction: "liu", location: "xinye" },
+  { id: "mf", faction: "liu", location: "xinye" },
+  { id: "sqian", faction: "liu", location: "xinye" },
+  { id: "jy", faction: "liu", location: "xinye" },
+  { id: "cd", faction: "liu", location: "xinye" },
 
   // Sun Quan
-  { id: "sq", faction: "sun", leadership: 85, force: 65, intelligence: 80, loyalty: 100, location: "jianye" },
-  { id: "zyu", faction: "sun", leadership: 90, force: 70, intelligence: 96, loyalty: 95, location: "jianye" },
-  { id: "hd", faction: "sun", leadership: 78, force: 85, intelligence: 65, loyalty: 88, location: "jianye" },
-  { id: "td", faction: "sun", leadership: 80, force: 92, intelligence: 60, loyalty: 85, location: "jianye" },
-  { id: "ls", faction: "sun", leadership: 75, force: 50, intelligence: 90, loyalty: 92, location: "jianye" },
-  { id: "zm", faction: "sun", leadership: 70, force: 40, intelligence: 88, loyalty: 85, location: "jianye" },
-  { id: "zs", faction: "sun", leadership: 78, force: 88, intelligence: 50, loyalty: 90, location: "jianye" },
-  { id: "cp", faction: "sun", leadership: 82, force: 80, intelligence: 75, loyalty: 92, location: "jianye" },
-  { id: "lm", faction: "sun", leadership: 85, force: 80, intelligence: 88, loyalty: 92, location: "jianye" },
-  { id: "hdang", faction: "sun", leadership: 76, force: 84, intelligence: 55, loyalty: 90, location: "jianye" },
+  { id: "sq", faction: "sun", location: "jianye" },
+  { id: "zyu", faction: "sun", location: "jianye" },
+  { id: "hd", faction: "sun", location: "jianye" },
+  { id: "td", faction: "sun", location: "jianye" },
+  { id: "ls", faction: "sun", location: "jianye" },
+  { id: "zm", faction: "sun", location: "jianye" },
+  { id: "zs", faction: "sun", location: "jianye" },
+  { id: "cp", faction: "sun", location: "jianye" },
+  { id: "lm", faction: "sun", location: "jianye" },
+  { id: "hdang", faction: "sun", location: "jianye" },
 
   // Yuan Shao
-  { id: "ys", faction: "yuan", leadership: 70, force: 55, intelligence: 65, loyalty: 100, location: "ye" },
-  { id: "yt", faction: "yuan", leadership: 68, force: 70, intelligence: 50, loyalty: 85, location: "ye" },
-  { id: "yxi", faction: "yuan", leadership: 60, force: 65, intelligence: 45, loyalty: 80, location: "beiping" },
-  { id: "ysh", faction: "yuan", leadership: 62, force: 60, intelligence: 55, loyalty: 82, location: "ye" },
-  { id: "sp", faction: "yuan", leadership: 72, force: 55, intelligence: 80, loyalty: 95, location: "ye" },
-  { id: "fj", faction: "yuan", leadership: 45, force: 30, intelligence: 82, loyalty: 85, location: "ye" },
-  { id: "gt", faction: "yuan", leadership: 50, force: 40, intelligence: 80, loyalty: 75, location: "ye" },
-  { id: "xp", faction: "yuan", leadership: 45, force: 35, intelligence: 75, loyalty: 80, location: "ye" },
-  { id: "ggan", faction: "yuan", leadership: 70, force: 65, intelligence: 65, loyalty: 80, location: "ye" },
+  { id: "ys", faction: "yuan", location: "ye" },
+  { id: "yt", faction: "yuan", location: "ye" },
+  { id: "yxi", faction: "yuan", location: "beiping" },
+  { id: "ysh", faction: "yuan", location: "ye" },
+  { id: "sp", faction: "yuan", location: "ye" },
+  { id: "fj", faction: "yuan", location: "ye" },
+  { id: "gt", faction: "yuan", location: "ye" },
+  { id: "xp", faction: "yuan", location: "ye" },
+  { id: "ggan", faction: "yuan", location: "ye" },
 
   // Liu Biao
-  { id: "lbiao", faction: "biao", leadership: 65, force: 40, intelligence: 70, loyalty: 100, location: "xiangyang" },
-  { id: "cm", faction: "biao", leadership: 70, force: 75, intelligence: 55, loyalty: 70, location: "xiangyang" },
-  { id: "kz", faction: "biao", leadership: 55, force: 25, intelligence: 85, loyalty: 75, location: "xiangyang" },
-  { id: "ky", faction: "biao", leadership: 50, force: 30, intelligence: 82, loyalty: 70, location: "xiangyang" },
-  { id: "lqi", faction: "biao", leadership: 60, force: 55, intelligence: 60, loyalty: 80, location: "xiangyang" },
-  { id: "lc", faction: "biao", leadership: 50, force: 40, intelligence: 45, loyalty: 65, location: "xiangyang" },
-  { id: "wl", faction: "biao", leadership: 65, force: 70, intelligence: 50, loyalty: 60, location: "xiangyang" },
-  { id: "zyue", faction: "biao", leadership: 58, force: 50, intelligence: 55, loyalty: 65, location: "xiangyang" },
-  { id: "hzb", faction: "biao", leadership: 60, force: 65, intelligence: 40, loyalty: 55, location: "jiangling" },
-  { id: "gn", faction: "biao", leadership: 82, force: 94, intelligence: 55, loyalty: 60, location: "jiangling" },
-  { id: "wp", faction: "biao", leadership: 80, force: 82, intelligence: 65, loyalty: 80, location: "changsha" },
-  { id: "hz", faction: "biao", leadership: 80, force: 93, intelligence: 60, loyalty: 75, location: "changsha" },
+  { id: "lbiao", faction: "biao", location: "xiangyang" },
+  { id: "cm", faction: "biao", location: "xiangyang" },
+  { id: "kz", faction: "biao", location: "xiangyang" },
+  { id: "ky", faction: "biao", location: "xiangyang" },
+  { id: "lqi", faction: "biao", location: "xiangyang" },
+  { id: "lc", faction: "biao", location: "xiangyang" },
+  { id: "wl", faction: "biao", location: "xiangyang" },
+  { id: "zyue", faction: "biao", location: "xiangyang" },
+  { id: "hzb", faction: "biao", location: "jiangling" },
+  { id: "gn", faction: "biao", location: "jiangling" },
+  { id: "wp", faction: "biao", location: "changsha" },
+  { id: "hz", faction: "biao", location: "changsha" },
 
   // Liu Zhang
-  { id: "lz", faction: "zhang", leadership: 50, force: 30, intelligence: 55, loyalty: 100, location: "chengdu" },
-  { id: "px", faction: "zhang", leadership: 70, force: 60, intelligence: 70, loyalty: 70, location: "jiangzhou" },
-  { id: "dh", faction: "zhang", leadership: 55, force: 35, intelligence: 78, loyalty: 85, location: "chengdu" },
-  { id: "fz", faction: "zhang", leadership: 80, force: 45, intelligence: 94, loyalty: 70, location: "chengdu" },
-  { id: "hq", faction: "zhang", leadership: 75, force: 60, intelligence: 80, loyalty: 88, location: "chengdu" },
-  { id: "zsong", faction: "zhang", leadership: 35, force: 20, intelligence: 88, loyalty: 65, location: "chengdu" },
-  { id: "yy", faction: "zhang", leadership: 80, force: 85, intelligence: 65, loyalty: 88, location: "jiangzhou" },
+  { id: "lz", faction: "zhang", location: "chengdu" },
+  { id: "px", faction: "zhang", location: "jiangzhou" },
+  { id: "dh", faction: "zhang", location: "chengdu" },
+  { id: "fz", faction: "zhang", location: "chengdu" },
+  { id: "hq", faction: "zhang", location: "chengdu" },
+  { id: "zsong", faction: "zhang", location: "chengdu" },
+  { id: "yy", faction: "zhang", location: "jiangzhou" },
 
   // Zhang Lu
-  { id: "zlu", faction: "lu", leadership: 60, force: 40, intelligence: 75, loyalty: 100, location: "hanzhong" },
-  { id: "yp", faction: "lu", leadership: 55, force: 35, intelligence: 82, loyalty: 90, location: "hanzhong" },
-  { id: "zwei", faction: "lu", leadership: 68, force: 72, intelligence: 45, loyalty: 90, location: "hanzhong" },
+  { id: "zlu", faction: "lu", location: "hanzhong" },
+  { id: "yp", faction: "lu", location: "hanzhong" },
+  { id: "zwei", faction: "lu", location: "hanzhong" },
 
   // Ma Teng
-  { id: "mt", faction: "ma", leadership: 82, force: 85, intelligence: 55, loyalty: 100, location: "tianshui" },
-  { id: "mc", faction: "ma", leadership: 85, force: 95, intelligence: 55, loyalty: 95, location: "tianshui" },
-  { id: "pd", faction: "ma", leadership: 82, force: 92, intelligence: 65, loyalty: 90, location: "tianshui" },
+  { id: "mt", faction: "ma", location: "tianshui" },
+  { id: "mc", faction: "ma", location: "tianshui" },
+  { id: "pd", faction: "ma", location: "tianshui" },
 
   // Free officers
-  { id: "pt", faction: null, leadership: 75, force: 40, intelligence: 97, loyalty: 0, location: "xiangyang" },
-  { id: "wy", faction: null, leadership: 82, force: 90, intelligence: 65, loyalty: 0, location: "changsha" },
-  { id: "lx", faction: null, leadership: 88, force: 60, intelligence: 94, loyalty: 0, location: "jianye", appears: 203 },
-  { id: "zgl", faction: null, leadership: 92, force: 30, intelligence: 100, loyalty: 0, location: "xiangyang", appears: 207 },
-  { id: "jw", faction: null, leadership: 86, force: 85, intelligence: 88, loyalty: 0, location: "tianshui", appears: 222 }
+  { id: "pt", faction: null, location: "xiangyang" },
+  { id: "wy", faction: null, location: "changsha" },
+  { id: "lx", faction: null, location: "jianye", appears: 203 },
+  { id: "zgl", faction: null, location: "xiangyang", appears: 207 },
+  { id: "jw", faction: null, location: "tianshui", appears: 222 }
 ];
 
 const initialCities = JSON.stringify(cities);
-const initialOfficers = JSON.stringify(officers);
+let initialOfficers = JSON.stringify(officers);
 
 let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
@@ -189,7 +190,10 @@ const RECRUIT_COST_HIGH = 18;
 const RECRUIT_COST_MID = 20;
 const RECRUIT_COST_LOW = 22;
 const TABS = ["domestic", "military", "personnel", "diplomacy"];
-const STATS = ["leadership", "force", "intelligence", "loyalty"];
+const STATS = ["leadership", "force", "defense", "intelligence", "charm", "loyalty"];
+const STAT_MIN = 0;
+const STAT_MAX = 100;
+let officerBaseStats = {};
 
 // Roads are two-way: the union of every city's neighbor list.
 const roads = (() => {
@@ -678,6 +682,77 @@ function trimChronicle() {
   if (chronicle.length > CHRONICLE_LIMIT) chronicle.length = CHRONICLE_LIMIT;
 }
 
+// ---------- Officer stats ----------
+// data/officer-stats.json is the live source. The fallback copy covers file://
+// loading and any missing or invalid value.
+
+function isStatValue(value) {
+  return Number.isInteger(value) && value >= STAT_MIN && value <= STAT_MAX;
+}
+
+function clampStat(value) {
+  return Math.max(STAT_MIN, Math.min(STAT_MAX, value));
+}
+
+function fallbackOfficerStats() {
+  return isPlainObject(window.ROTK_OFFICER_STATS_FALLBACK) ? window.ROTK_OFFICER_STATS_FALLBACK : {};
+}
+
+function resolveOfficerStats(raw, fallback) {
+  if (!isPlainObject(raw)) {
+    console.warn("officer-stats: data file is not an object; using the fallback copy");
+    raw = fallback;
+  }
+  const resolved = {};
+  for (const id of OFFICER_IDS) {
+    const entry = raw[id];
+    const backup = isPlainObject(fallback[id]) ? fallback[id] : {};
+    const stats = {};
+    if (!isPlainObject(entry)) console.warn(`officer-stats: missing officer ${id}`);
+    for (const stat of STATS) {
+      const value = isPlainObject(entry) ? entry[stat] : undefined;
+      if (isStatValue(value)) {
+        stats[stat] = value;
+      } else {
+        if (isPlainObject(entry)) {
+          console.warn(`officer-stats: ${id} ${stat} is not a whole number from 0 to 100`);
+        }
+        stats[stat] = isStatValue(backup[stat]) ? backup[stat] : STAT_MIN;
+      }
+    }
+    resolved[id] = stats;
+  }
+  return resolved;
+}
+
+function applyBaseStats() {
+  for (const officer of officers) {
+    const stats = officerBaseStats[officer.id];
+    if (!stats) continue;
+    for (const stat of STATS) officer[stat] = stats[stat];
+  }
+}
+
+function savedStatDelta(saved, key) {
+  return Number.isInteger(saved[key]) ? saved[key] : 0;
+}
+
+async function loadOfficerStats() {
+  const fallback = fallbackOfficerStats();
+  let raw = fallback;
+  if (location.protocol === "http:" || location.protocol === "https:") {
+    try {
+      const response = await fetch("data/officer-stats.json", { cache: "no-cache" });
+      if (response.ok) raw = await response.json();
+    } catch (err) {
+      // Keep the fallback copy.
+    }
+  }
+  officerBaseStats = resolveOfficerStats(raw, fallback);
+  applyBaseStats();
+  initialOfficers = JSON.stringify(officers);
+}
+
 // ---------- Saves ----------
 // One slot in localStorage. Extra fields are ignored so later features can extend the format.
 
@@ -814,13 +889,18 @@ function buildSave() {
       troops: city.troops
     })),
     officers: officers.map(officer => {
+      const base = officerBaseStats[officer.id] || officer;
       const saved = {
         id: officer.id,
         faction: officer.faction,
         leadership: officer.leadership,
         force: officer.force,
+        defense: officer.defense,
         intelligence: officer.intelligence,
+        charm: officer.charm,
         loyalty: officer.loyalty,
+        charmDelta: officer.charm - base.charm,
+        loyaltyDelta: officer.loyalty - base.loyalty,
         location: officer.location
       };
       if (officer.appears) saved.appears = officer.appears;
@@ -870,15 +950,15 @@ function applySave(data) {
     city.gold = saved.gold;
     city.troops = saved.troops;
   }
+  applyBaseStats();
   for (const saved of data.officers) {
     const officer = officers.find(o => o.id === saved.id);
+    const base = officerBaseStats[officer.id];
     officer.faction = saved.faction;
-    officer.leadership = saved.leadership;
-    officer.force = saved.force;
-    officer.intelligence = saved.intelligence;
-    officer.loyalty = saved.loyalty;
     officer.location = saved.location;
     if (saved.appears) officer.appears = saved.appears;
+    officer.charm = clampStat(base.charm + savedStatDelta(saved, "charmDelta"));
+    officer.loyalty = clampStat(base.loyalty + savedStatDelta(saved, "loyaltyDelta"));
   }
   chronicle = data.chronicle.map(entry => {
     const restored = { key: entry.key, vars: { ...(entry.vars || {}) } };
@@ -1362,10 +1442,11 @@ function officerCard(o) {
         ${STATS.map(s => {
           // Free officers serve no one, so they have no loyalty.
           const none = s === "loyalty" && !o.faction;
+          const high = !none && o[s] >= 90;
           return `
           <span class="muted">${h(t(`officer.${s}`))}</span>
-          <span class="bar"><span class="${o[s] >= 90 ? "high" : ""}" style="width:${none ? 0 : o[s]}%"></span></span>
-          <span class="num">${none ? h(t("officer.noLoyalty")) : o[s]}</span>`;
+          <span class="bar"><span class="${high ? "high" : ""}" style="width:${none ? 0 : o[s]}%"></span></span>
+          <span class="num${high ? " high" : ""}">${none ? h(t("officer.noLoyalty")) : o[s]}</span>`;
         }).join("")}
       </div>
     </div>
@@ -1387,7 +1468,11 @@ function officerRow(o) {
         ${acted ? `<span class="acted-badge">${h(t("officer.actedThisMonth"))}</span>` : ""}
       </span>
       <span class="row-stats num">
-        ${STATS.map(s => `<span class="${o[s] >= 90 ? "high" : ""}">${h(t(`officer.${s}`))} ${o[s]}</span>`).join("")}
+        ${STATS.map(s => {
+          const none = s === "loyalty" && !o.faction;
+          const high = !none && o[s] >= 90;
+          return `<span class="${high ? "high" : ""}">${h(t(`officer.${s}`))} ${none ? h(t("officer.noLoyalty")) : o[s]}</span>`;
+        }).join("")}
       </span>
     </span>
   </button>`;
@@ -1843,6 +1928,7 @@ function bindInput() {
 
 document.addEventListener("DOMContentLoaded", async () => {
   await loadLocales();
+  await loadOfficerStats();
   ui.lang = currentLocale;
   initMap();
   bindInput();
