@@ -7,7 +7,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 ## Current scope
 - Starts in month 7 of 201, with Liu Bei at Xinye
 - 8 warlords (Cao Cao, Liu Bei, Sun Quan, Yuan Shao, Liu Biao, Liu Zhang, Zhang Lu, Ma Teng)
-- 71 officers, including 5 free officers; some later officers appear in a set year. Each officer has Leadership, Force, Defense, Intelligence, Charm and Loyalty
+- 71 officers, including 5 free officers; some later officers appear in a set year. Each officer has Leadership, Force, Defense, Intelligence, Charm and Loyalty. Starting loyalty depends on the king's Charm. In Personnel, the player can give gifts to, promote and demote their own officers
 - 20 cities with ownership, values and positions based on the situation around 201. Each city is Small, Medium or Large and can grow on End Turn when Agriculture + Commerce is high enough
 - Ink-on-parchment interface with a Title/Setup screen and a game HUD
 - Interactive relief map with pan and zoom, territory borders, roads and bannered city markers
@@ -37,6 +37,8 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `data/officer-stats-fallback.js` — generated copy of those stats for opening `index.html` as a file
 - `data/city-sizes.json` — size thresholds and each city's starting size
 - `data/city-sizes-fallback.js` — generated copy of those sizes for opening `index.html` as a file
+- `data/loyalty.json` — Charm loyalty offset, gift cost and loyalty, and General / Senior general ranks
+- `data/loyalty-fallback.js` — generated copy of those loyalty settings for opening `index.html` as a file
 - `map-data.js` — city positions, coastline, rivers and terrain
 - `map-art.js` — generates the relief terrain and territory borders
 - `map.js` — map drawing, city selection, pan and zoom
@@ -47,13 +49,14 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `tools/locales.js` — checks the locale files and regenerates `locales/fallback.js`
 - `tools/officer-stats.js` — regenerates `data/officer-stats-fallback.js` from `data/officer-stats.json`
 - `tools/city-sizes.js` — regenerates `data/city-sizes-fallback.js` from `data/city-sizes.json`
+- `tools/loyalty.js` — regenerates `data/loyalty-fallback.js` from `data/loyalty.json`
 - `tools/version.js` — versions the CSS and JS URLs in `index.html` and writes `version.json`
 - `version.json` — the current page version, used to reload a stale cached page
 
 ## Editing officer stats
 Edit `data/officer-stats.json`. Each officer id lists `leadership`, `force`, `defense`, `intelligence`, `charm` and `loyalty` as whole numbers from 0 to 100.
 
-On the live site, changing only that file is enough. Save the file and refresh. The game fetches `data/officer-stats.json` with no cache, so no tool needs to run. Continue takes Leadership, Force, Defense and Intelligence from the file. Charm and Loyalty keep any change made during the saved game, added to the file values and kept between 0 and 100.
+On the live site, changing only that file is enough. Save the file and refresh. The game fetches `data/officer-stats.json` with no cache, so no tool needs to run. Continue takes Leadership, Force, Defense and Intelligence from the file. Charm keeps any change made during the saved game, added to the file value and kept between 0 and 100. Loyalty is recomputed from the file, the king's Charm and `data/loyalty.json`, then the saved change since that starting loyalty is added.
 
 If a value is missing or not a whole number from 0 to 100, the game uses the fallback copy and names the officer and stat in the browser console.
 
@@ -78,6 +81,21 @@ If a value is missing or not allowed, the game uses the fallback copy and names 
 
 ```
 node tools/city-sizes.js
+```
+
+so the fallback copy stays in sync.
+
+## Editing loyalty and ranks
+Edit `data/loyalty.json`. `charm.neutral` is a whole number from 0 to 100. `charm.pointsPerLoyalty` is a whole number 1 or more. `gift.gold` is a whole number 0 or more. `gift.loyalty` is a whole number from 0 to 100. Each of `ranks.general` and `ranks.senior` holds `gold` (whole number 0 or more), `loyalty` and `demotion` (whole numbers from 0 to 100), `places` (whole number 0 or more) and `perCities` (whole number 1 or more).
+
+On the live site, changing only that file is enough. Save the file and refresh. The game fetches `data/loyalty.json` with no cache, so no tool needs to run. Continue recomputes starting loyalty from the current files, then adds the saved loyalty change.
+
+If a value is missing or not allowed, the game uses the fallback copy and names the item in the browser console. If the whole file cannot be read, the title screen says so and the game uses the built-in loyalty settings.
+
+`data/loyalty-fallback.js` is only for opening `index.html` as a file and for that recovery. After you change the JSON in this repository, run:
+
+```
+node tools/loyalty.js
 ```
 
 so the fallback copy stays in sync.
