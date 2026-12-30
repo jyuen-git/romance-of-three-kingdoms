@@ -982,7 +982,8 @@ function placeHistoryView() {
   const view = $("history-view");
   const panel = $("history-panel");
   if (oneScreen() && ui.sheet === "chronicle" && ui.screen === "game") {
-    $("drawer-body").insertBefore(view, $("tabs"));
+    const body = $("drawer-body");
+    if (view.parentElement !== body) body.insertBefore(view, $("tabs"));
   } else if (view.parentElement !== panel) {
     panel.appendChild(view);
   }
