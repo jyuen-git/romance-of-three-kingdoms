@@ -140,7 +140,7 @@ let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
 const START_MONTH = 7;
 const START_FOOD = 6000;
-let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [] };
+let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [], seed: 1, weather: "clear" };
 let chronicle = []; // newest first: { key, vars, year?, month?, faction?, kind? }
 let gameInProgress = false; // true after New Game or Continue, while this page stays open
 
@@ -275,6 +275,59 @@ const roads = (() => {
   return list;
 })();
 
+function roadKey(a, b) {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+const VALID_ROAD_KEYS = new Set(roads.map(([a, b]) => roadKey(a, b)));
+
+const DEFAULT_BATTLE = {
+  roads: {
+    river: [
+      ["luoyang", "ye"],
+      ["xuchang", "ye"],
+      ["hefei", "jianye"],
+      ["jiangling", "jianye"],
+      ["jianye", "xiapi"],
+      ["xiangyang", "xinye"],
+      ["changsha", "jiangling"],
+      ["shouchun", "xuchang"],
+      ["shouchun", "xiapi"]
+    ],
+    mountain: [
+      ["changan", "hanzhong"],
+      ["chengdu", "hanzhong"],
+      ["hanzhong", "xiangyang"],
+      ["changan", "nanyang"],
+      ["hanzhong", "tianshui"],
+      ["changan", "tianshui"],
+      ["changan", "luoyang"],
+      ["chengdu", "jianning"],
+      ["jiangzhou", "jianning"],
+      ["jiangling", "jiangzhou"],
+      ["tianshui", "wuwei"]
+    ]
+  },
+  weather: {
+    winter: { rain: 10, snow: 30, wind: 10 },
+    spring: { rain: 30, snow: 0, wind: 20 },
+    summer: { rain: 40, snow: 0, wind: 10 },
+    autumn: { rain: 15, snow: 0, wind: 25 }
+  }
+};
+let battleConfig = {
+  roadTypes: {},
+  weather: JSON.parse(JSON.stringify(DEFAULT_BATTLE.weather))
+};
+
+const SEED_MIN = 1;
+const SEED_MAX = 2147483646;
+const SEED_MOD = 2147483647;
+const SEED_MULT = 16807;
+const WEATHER_IDS = ["clear", "rain", "snow", "wind"];
+const WEATHER_SEASONS = ["winter", "spring", "summer", "autumn"];
+const WEATHER_ODDS_KEYS = ["rain", "snow", "wind"];
+
 // ---------- Lookups ----------
 
 function getCity(id) {
@@ -296,6 +349,46 @@ function officersAt(cityId) {
 
 function roadsOf(id) {
   return roads.filter(([a, b]) => a === id || b === id).map(([a, b]) => (a === id ? b : a));
+}
+
+function roadType(a, b) {
+  const key = roadKey(a, b);
+  if (!VALID_ROAD_KEYS.has(key)) return null;
+  return battleConfig.roadTypes[key] || "open";
+}
+
+function isValidSeed(value) {
+  return Number.isInteger(value) && value >= SEED_MIN && value <= SEED_MAX;
+}
+
+function isWeatherId(value) {
+  return WEATHER_IDS.includes(value);
+}
+
+function randomSeed() {
+  return Math.floor(Math.random() * SEED_MAX) + 1;
+}
+
+function nextRoll() {
+  if (!isValidSeed(gameState.seed)) gameState.seed = randomSeed();
+  gameState.seed = (gameState.seed * SEED_MULT) % SEED_MOD;
+  return gameState.seed % 100;
+}
+
+function weatherSeason(month) {
+  if (month === 12 || month === 1 || month === 2) return "winter";
+  if (month >= 3 && month <= 5) return "spring";
+  if (month >= 6 && month <= 8) return "summer";
+  return "autumn";
+}
+
+function rollWeather(month) {
+  const roll = nextRoll();
+  const odds = battleConfig.weather[weatherSeason(month)];
+  if (roll < odds.rain) return "rain";
+  if (roll < odds.rain + odds.snow) return "snow";
+  if (roll < odds.rain + odds.snow + odds.wind) return "wind";
+  return "clear";
 }
 
 function isCitySize(value) {
@@ -996,6 +1089,7 @@ function endTurn() {
     };
   }
   result.growth = growth;
+  gameState.weather = rollWeather(gameState.month);
   return result;
 }
 
@@ -1018,7 +1112,8 @@ function newGame() {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
   playerFaction = "liu";
-  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [] };
+  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [], seed: randomSeed(), weather: "clear" };
+  gameState.weather = rollWeather(START_MONTH);
   chronicle = [];
   gameInProgress = true;
   addLog("log.welcome");
@@ -1439,6 +1534,130 @@ async function loadTroopTypes() {
   troopTypesConfig = resolveTroopTypes(raw, fallback);
 }
 
+// ---------- Roads and weather ----------
+// data/battle.json is the live source. The fallback copy covers file://
+// loading and any missing or invalid value.
+
+function fallbackBattle() {
+  return isPlainObject(window.ROTK_BATTLE_FALLBACK) ? window.ROTK_BATTLE_FALLBACK : DEFAULT_BATTLE;
+}
+
+function roadTypesFromLists(river, mountain) {
+  const roadTypes = {};
+  for (const pair of river) roadTypes[roadKey(pair[0], pair[1])] = "river";
+  for (const pair of mountain) roadTypes[roadKey(pair[0], pair[1])] = "mountain";
+  return roadTypes;
+}
+
+function isRoadPair(entry) {
+  return Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" && typeof entry[1] === "string";
+}
+
+function collectRoadLists(rawRoads, warn) {
+  if (!isPlainObject(rawRoads)) {
+    if (warn) console.warn("battle: missing roads");
+    return null;
+  }
+  if (!Array.isArray(rawRoads.river)) {
+    if (warn) console.warn("battle: missing roads.river");
+    return null;
+  }
+  if (!Array.isArray(rawRoads.mountain)) {
+    if (warn) console.warn("battle: missing roads.mountain");
+    return null;
+  }
+  const seen = new Set();
+  for (const list of [rawRoads.river, rawRoads.mountain]) {
+    for (const entry of list) {
+      if (!isRoadPair(entry)) {
+        if (warn) console.warn("battle: roads lists unknown road " + entry);
+        return null;
+      }
+      const key = roadKey(entry[0], entry[1]);
+      if (!VALID_ROAD_KEYS.has(key)) {
+        if (warn) console.warn("battle: roads lists unknown road " + entry[0] + "-" + entry[1]);
+        return null;
+      }
+      if (seen.has(key)) {
+        if (warn) console.warn("battle: roads lists duplicate road " + entry[0] + "-" + entry[1]);
+        return null;
+      }
+      seen.add(key);
+    }
+  }
+  return { river: rawRoads.river, mountain: rawRoads.mountain };
+}
+
+function resolveBattleRoads(rawRoads, fallbackRoads) {
+  const parsed = collectRoadLists(rawRoads, true);
+  if (parsed) return roadTypesFromLists(parsed.river, parsed.mountain);
+  const backup = collectRoadLists(fallbackRoads, false) || collectRoadLists(DEFAULT_BATTLE.roads, false);
+  return roadTypesFromLists(backup.river, backup.mountain);
+}
+
+function readSeasonOdds(entry, season, fallbackSeason, warn) {
+  if (!isPlainObject(entry)) {
+    if (warn) console.warn("battle: weather missing " + season);
+    return null;
+  }
+  const odds = {};
+  for (const key of WEATHER_ODDS_KEYS) {
+    if (entry[key] === undefined) {
+      odds[key] = 0;
+    } else if (!Number.isInteger(entry[key]) || entry[key] < 0 || entry[key] > 100) {
+      if (warn) console.warn("battle: weather " + season + " " + key + " must be a whole number from 0 to 100");
+      return null;
+    } else {
+      odds[key] = entry[key];
+    }
+  }
+  const sum = odds.rain + odds.snow + odds.wind;
+  if (sum > 100) {
+    if (warn) console.warn("battle: weather " + season + " odds add up to " + sum + " (max 100)");
+    return null;
+  }
+  return odds;
+}
+
+function fallbackSeasonOdds(fallbackWeather, season) {
+  const fromFallback = isPlainObject(fallbackWeather) ? readSeasonOdds(fallbackWeather[season], season, null, false) : null;
+  if (fromFallback) return fromFallback;
+  return { ...DEFAULT_BATTLE.weather[season] };
+}
+
+function resolveBattleWeather(rawWeather, fallbackWeather) {
+  const resolved = {};
+  if (!isPlainObject(rawWeather)) {
+    console.warn("battle: missing weather");
+    for (const season of WEATHER_SEASONS) resolved[season] = fallbackSeasonOdds(fallbackWeather, season);
+    return resolved;
+  }
+  for (const season of WEATHER_SEASONS) {
+    const odds = readSeasonOdds(rawWeather[season], season, null, true);
+    resolved[season] = odds || fallbackSeasonOdds(fallbackWeather, season);
+  }
+  return resolved;
+}
+
+function resolveBattleConfig(raw, fallback) {
+  if (!isPlainObject(raw)) {
+    console.warn("battle: data file is not an object; using the fallback copy");
+    raw = fallback;
+  }
+  const fallbackRoads = isPlainObject(fallback) ? fallback.roads : DEFAULT_BATTLE.roads;
+  const fallbackWeather = isPlainObject(fallback) ? fallback.weather : DEFAULT_BATTLE.weather;
+  return {
+    roadTypes: resolveBattleRoads(raw.roads, fallbackRoads),
+    weather: resolveBattleWeather(raw.weather, fallbackWeather)
+  };
+}
+
+async function loadBattleData() {
+  const fallback = fallbackBattle();
+  const raw = await loadDataFile("data/battle.json", fallback, "menu.battleUnreadable");
+  battleConfig = resolveBattleConfig(raw, fallback);
+}
+
 // ---------- Saves ----------
 // One slot in localStorage. Extra fields are ignored so later features can extend the format.
 
@@ -1462,6 +1681,8 @@ function isValidSave(data) {
     if (!isWholeNumber(state.turn, 1)) return false;
     if (!isWholeNumber(state.gold, 0)) return false;
     if (state.food !== undefined && !isWholeNumber(state.food, 0)) return false;
+    if (state.seed !== undefined && !isValidSeed(state.seed)) return false;
+    if (state.weather !== undefined && !isWeatherId(state.weather)) return false;
     if (!Array.isArray(state.actedCities)) return false;
     const acted = new Set();
     for (const id of state.actedCities) {
@@ -1588,7 +1809,9 @@ function buildSave() {
       recruitedCities: [...(gameState.recruitedCities || [])],
       actedOfficers: [...gameState.actedOfficers],
       giftedOfficers: [...(gameState.giftedOfficers || [])],
-      rankChangedOfficers: [...(gameState.rankChangedOfficers || [])]
+      rankChangedOfficers: [...(gameState.rankChangedOfficers || [])],
+      seed: gameState.seed,
+      weather: gameState.weather
     },
     cities: cities.map(city => {
       ensureCityUnits(city);
@@ -1662,7 +1885,9 @@ function applySave(data) {
     recruitedCities: Array.isArray(data.gameState.recruitedCities) ? [...data.gameState.recruitedCities] : [],
     actedOfficers: Array.isArray(data.gameState.actedOfficers) ? [...data.gameState.actedOfficers] : [],
     giftedOfficers: Array.isArray(data.gameState.giftedOfficers) ? [...data.gameState.giftedOfficers] : [],
-    rankChangedOfficers: Array.isArray(data.gameState.rankChangedOfficers) ? [...data.gameState.rankChangedOfficers] : []
+    rankChangedOfficers: Array.isArray(data.gameState.rankChangedOfficers) ? [...data.gameState.rankChangedOfficers] : [],
+    seed: isValidSeed(data.gameState.seed) ? data.gameState.seed : randomSeed(),
+    weather: isWeatherId(data.gameState.weather) ? data.gameState.weather : "clear"
   };
   for (const saved of data.cities) {
     const city = getCity(saved.id);
@@ -1755,6 +1980,19 @@ const sizeName = (id, locale) => t(`size.${id}`, null, locale);
 const rankName = (id, locale) => t(`rank.${id}`, null, locale);
 const troopTypeName = (id, locale) => t(`troop.${id}`, null, locale);
 const troopTypeLowerName = (id, locale) => t(`troop.${id}Lower`, null, locale);
+
+function weatherName(id) {
+  return t("weather." + (isWeatherId(id) ? id : "clear"));
+}
+
+function roadDestinationLabel(fromId, toId) {
+  const name = cityName(toId);
+  const type = roadType(fromId, toId);
+  if (type === "river" || type === "mountain") {
+    return t("city.roadWithType", { city: name, type: t(`road.${type}`) });
+  }
+  return name;
+}
 
 function joinList(items) {
   return items.length ? items.join(t("app.listSeparator")) : t("app.none");
@@ -1885,7 +2123,10 @@ function renderMenuSaveStatus() {
 
 function renderTopBar() {
   $("status").innerHTML = `
-    <strong class="status-year num">${h(t("hud.yearMonth", { year: gameState.year, month: gameState.month }))}</strong>
+    <span class="status-date">
+      <strong class="status-year num">${h(t("hud.yearMonth", { year: gameState.year, month: gameState.month }))}</strong>
+      <span class="status-weather" id="status-weather">${h(weatherName(gameState.weather))}</span>
+    </span>
     <span class="num" id="status-turn">${h(t("hud.turnValue", { turn: gameState.turn }))}</span>
     <span class="num" id="status-gold">${h(t("hud.goldValue", { gold: formatNumber(gameState.gold) }))}</span>
     <span class="num status-food" id="status-food">${h(t("hud.foodValue", { food: formatNumber(gameState.food) }))}</span>`;
@@ -1951,7 +2192,7 @@ function renderDrawer() {
       ${owned ? statRow("city.armyPay", t("city.armyPayValue", { gold: formatNumber(cityArmyPay(city)) })) : ""}
       ${owned ? statRow("city.foodGrown", t("city.foodGrownValue", { food: formatNumber(cityFoodGrown(city)) })) : ""}
       ${owned ? statRow("city.foodEaten", t("city.foodEatenValue", { food: formatNumber(cityFoodEaten(city)) })) : ""}
-      ${statRow("city.roads", joinList(roadsOf(city.id).map(id => cityName(id))), undefined, true)}
+      <div class="stat-row stat-row-wide stat-row-roads"><dt>${h(t("city.roads"))}</dt><dd class="num">${h(joinList(roadsOf(city.id).map(id => roadDestinationLabel(city.id, id))))}</dd></div>
       ${statRow("city.officersHere", joinList(here.map(o => (o.faction ? officerName(o.id) : t("officer.freeName", { name: officerName(o.id) })))), undefined, true)}
     </dl>`;
 
@@ -2993,6 +3234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadCitySizes();
   await loadTroopTypes();
   applyStartingCityData();
+  await loadBattleData();
   ui.lang = currentLocale;
   initMap();
   bindInput();
