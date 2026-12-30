@@ -166,7 +166,8 @@ const ui = {
   saveStatus: null,
   historyOpen: false,
   historyFilter: "all",
-  historyFaction: "all"
+  historyFaction: "all",
+  dataNotices: []
 };
 
 const SHEETS = ["city", "domestic", "military", "personnel", "diplomacy", "chronicle"];
@@ -698,6 +699,42 @@ function fallbackOfficerStats() {
   return isPlainObject(window.ROTK_OFFICER_STATS_FALLBACK) ? window.ROTK_OFFICER_STATS_FALLBACK : {};
 }
 
+function addDataNotice(noticeKey) {
+  if (noticeKey && !ui.dataNotices.includes(noticeKey)) ui.dataNotices.push(noticeKey);
+}
+
+async function loadDataFile(path, fallback, noticeKey) {
+  if (location.protocol !== "http:" && location.protocol !== "https:") return fallback;
+  let response;
+  try {
+    response = await fetch(path, { cache: "no-cache" });
+  } catch (err) {
+    console.warn(`${path}: could not load (${err && err.message ? err.message : err}); using built-in fallback`);
+    addDataNotice(noticeKey);
+    return fallback;
+  }
+  if (!response.ok) {
+    const status = `${response.status}${response.statusText ? " " + response.statusText : ""}`;
+    console.warn(`${path}: HTTP ${status}; using built-in fallback`);
+    addDataNotice(noticeKey);
+    return fallback;
+  }
+  let parsed;
+  try {
+    parsed = await response.json();
+  } catch (err) {
+    console.warn(`${path}: invalid JSON (${err && err.message ? err.message : err}); using built-in fallback`);
+    addDataNotice(noticeKey);
+    return fallback;
+  }
+  if (!isPlainObject(parsed)) {
+    console.warn(`${path}: expected a JSON object; using built-in fallback`);
+    addDataNotice(noticeKey);
+    return fallback;
+  }
+  return parsed;
+}
+
 function resolveOfficerStats(raw, fallback) {
   if (!isPlainObject(raw)) {
     console.warn("officer-stats: data file is not an object; using the fallback copy");
@@ -739,15 +776,7 @@ function savedStatDelta(saved, key) {
 
 async function loadOfficerStats() {
   const fallback = fallbackOfficerStats();
-  let raw = fallback;
-  if (location.protocol === "http:" || location.protocol === "https:") {
-    try {
-      const response = await fetch("data/officer-stats.json", { cache: "no-cache" });
-      if (response.ok) raw = await response.json();
-    } catch (err) {
-      // Keep the fallback copy.
-    }
-  }
+  const raw = await loadDataFile("data/officer-stats.json", fallback, "menu.officerStatsUnreadable");
   officerBaseStats = resolveOfficerStats(raw, fallback);
   applyBaseStats();
   initialOfficers = JSON.stringify(officers);
@@ -1100,6 +1129,13 @@ function renderTitle() {
   const other = otherLocale();
   $("title-other").textContent = t("app.title", null, other);
   $("title-other").lang = other;
+  const notices = $("title-notices");
+  const hasNotices = ui.dataNotices.length > 0;
+  $("title-screen").classList.toggle("has-data-notice", hasNotices);
+  notices.hidden = !hasNotices;
+  notices.innerHTML = hasNotices
+    ? ui.dataNotices.map(key => `<p class="title-notice">${h(t(key))}</p>`).join("")
+    : "";
   $("faction-list").innerHTML = FACTION_ORDER.map(id =>
     `<button type="button" class="faction-btn" data-faction="${id}" aria-pressed="${id === ui.pickedFaction}" style="--faction:${factionColor(id)}">
       <span class="faction-name">${h(factionName(id))}</span>
