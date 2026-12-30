@@ -123,6 +123,27 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
 }
 .game-title { font-size: clamp(32px, 5vw, 40px); color: var(--vermilion); }
 .title-other { font-family: var(--font-serif); font-size: 20px; color: var(--ink-soft); margin-top: calc(-1 * var(--sp-2)); }
+.title-notices {
+  display: grid;
+  gap: var(--sp-2);
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+}
+.title-notice {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--panel);
+  border: 1px solid var(--vermilion);
+  border-left: 4px solid var(--vermilion);
+  border-radius: var(--radius-sm);
+  color: var(--vermilion);
+  font-size: max(14px, var(--fs-min));
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 .title-actions, .faction-list { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 .faction-btn { min-width: 150px; min-height: 44px; padding: var(--sp-2) var(--sp-3); border: 2px solid var(--faction); }
 .faction-btn[aria-pressed="true"], .faction-btn[aria-pressed="true"]:hover { background: var(--faction); color: var(--panel); }
@@ -670,10 +691,12 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .game-title { order: 1; font-size: 28px; }
   .title-other { order: 2; font-size: 18px; margin-top: 0; }
   .title-subtitle { order: 3; }
-  .title-screen .section-title { order: 4; font-size: 16px; margin-top: 0; }
-  .faction-list { order: 5; }
-  .title-actions { order: 6; }
-  #faction-note { order: 7; }
+  .title-notices { order: 4; gap: var(--sp-1); }
+  .title-notice { padding: 6px var(--sp-2); font-size: var(--fs-min); }
+  .title-screen .section-title { order: 5; font-size: 16px; margin-top: 0; }
+  .faction-list { order: 6; }
+  .title-actions { order: 7; }
+  #faction-note { order: 8; }
   .title-actions, .faction-list { width: 100%; max-width: 560px; }
   .faction-list {
     display: grid;
@@ -990,7 +1013,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     .title-screen .lang-toggle { order: 7; align-self: center; justify-self: center; min-height: 0; }
     .title-actions { order: 6; }
     #faction-note { order: 8; }
-    .game-title, .title-other, .title-subtitle, .title-actions, .title-lang, #faction-note {
+    .game-title, .title-other, .title-subtitle, .title-notices, .title-actions, .title-lang, #faction-note {
       grid-column: 1;
     }
     .title-screen .section-title { grid-column: 2; grid-row: 1; align-self: end; }
@@ -1112,6 +1135,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     .faction-btn { min-height: 68px; }
     .faction-name { font-size: 18px; }
     .title-actions .large { min-height: 56px; font-size: 18px; }
+    .title-notice { padding: var(--sp-2) var(--sp-3); font-size: max(14px, var(--fs-min)); }
     .top-bar { min-height: 60px; padding: 6px 12px; }
     .top-bar .player-info, .top-actions .lang-toggle { display: flex; }
     .status { font-size: var(--fs-body); }
@@ -1211,11 +1235,21 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   }
 }
 
+/* Compact upright phones with browser toolbars (e.g. 390×664): keep notice + faction note inside one screen. */
+@media (max-width: 1000px) and (orientation: portrait) and (max-height: 700px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: portrait) and (max-height: 700px) {
+  .title-screen.has-data-notice { gap: 6px; padding: var(--sp-2) var(--sp-3); }
+}
+
 @media (max-width: 1000px) and (orientation: portrait) and (max-height: 600px),
        (pointer: coarse) and (max-width: 1500px) and (orientation: portrait) and (max-height: 600px) {
   .title-subtitle { display: none; }
   .faction-btn { min-height: 48px; }
   .chronicle-latest { -webkit-line-clamp: 1; line-clamp: 1; }
+  .title-screen.has-data-notice { gap: var(--sp-1); padding: 6px var(--sp-3); }
+  .title-screen.has-data-notice .faction-list { gap: var(--sp-1); }
+  .title-screen.has-data-notice .faction-btn { min-height: 44px; padding: 2px 6px; line-height: 1.25; }
+  .title-screen.has-data-notice .title-notice { padding: 4px var(--sp-2); line-height: 1.35; }
 }
 
 /* Short sideways phones, such as 750×340: keep Develop above the nav. */
@@ -1271,6 +1305,8 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     text-overflow: ellipsis;
   }
   .city-quick.has-end-turn-warning #develop-quick-note { display: none; }
+  .title-screen.has-data-notice .title-subtitle { display: none; }
+  .title-screen.has-data-notice .title-notice { padding: 4px var(--sp-2); line-height: 1.35; }
 }
 
 /* Very small windows, or enlarged text: allow the page to scroll instead of clipping. */

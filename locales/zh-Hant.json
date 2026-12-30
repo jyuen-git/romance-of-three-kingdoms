@@ -12,6 +12,7 @@
   "menu.factionSelect": "選擇勢力",
   "menu.capital": "都城：{city}",
   "menu.onlyLiuBei": "目前版本只能扮演劉備。",
+  "menu.officerStatsUnreadable": "無法讀取武將數值檔，現正使用內建數值。",
   "menu.open": "選單",
   "menu.resume": "返回遊戲",
   "menu.save": "存檔",
