@@ -139,7 +139,7 @@ let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
 const START_MONTH = 7;
 const START_FOOD = 6000;
-let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], actedOfficers: [] };
+let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [] };
 let chronicle = []; // newest first: { key, vars }
 let gameInProgress = false; // true after New Game or Continue, while this page stays open
 
@@ -157,6 +157,8 @@ const ui = {
   camera: { x: 0, y: 0, k: 1 },
   pickedFaction: "liu",
   selectedOfficerId: null,
+  selectedRecruitOfficerId: null,
+  recruitAmount: null,
   sheet: null,
   saveStatus: null
 };
@@ -172,9 +174,14 @@ const DEVELOP_GAIN_NONE = 2;
 const AGRI_MAX = 100;
 const COMMERCE_MAX = 100;
 const INCOME_PER_COMMERCE = 5;
-const ARMY_PAY_PER_THOUSAND = 10;
+const ARMY_PAY_PER_HUNDRED = 1;
 const FOOD_PER_AGRI = 200;
 const FOOD_PER_SOLDIER = 1;
+const RECRUIT_STEP = 100;
+const RECRUIT_POP_MIN = 5000;
+const RECRUIT_COST_HIGH = 18;
+const RECRUIT_COST_MID = 20;
+const RECRUIT_COST_LOW = 22;
 const TABS = ["domestic", "military", "personnel", "diplomacy"];
 const STATS = ["leadership", "force", "intelligence", "loyalty"];
 
@@ -235,7 +242,7 @@ function cityIncome(city) {
 }
 
 function cityArmyPay(city) {
-  return Math.floor(city.troops / 1000) * ARMY_PAY_PER_THOUSAND;
+  return Math.floor(city.troops / 100) * ARMY_PAY_PER_HUNDRED;
 }
 
 function cityFoodGrown(city) {
@@ -250,6 +257,10 @@ function cityActedThisMonth(cityId) {
   return gameState.actedCities.includes(cityId);
 }
 
+function cityRecruitedThisMonth(cityId) {
+  return (gameState.recruitedCities || []).includes(cityId);
+}
+
 function officerActedThisMonth(officerId) {
   return (gameState.actedOfficers || []).includes(officerId);
 }
@@ -261,15 +272,129 @@ function officerDevelopGain(officer) {
   return DEVELOP_GAIN_NONE;
 }
 
+function availableCityOfficers(cityId) {
+  return officers.filter(o =>
+    o.faction === playerFaction &&
+    o.location === cityId &&
+    (!o.appears || o.appears <= gameState.year) &&
+    !officerActedThisMonth(o.id)
+  );
+}
+
 function availableDevelopOfficers(cityId) {
-  return officers
-    .filter(o =>
-      o.faction === playerFaction &&
-      o.location === cityId &&
-      (!o.appears || o.appears <= gameState.year) &&
-      !officerActedThisMonth(o.id)
-    )
-    .sort((a, b) => b.intelligence - a.intelligence);
+  return availableCityOfficers(cityId).sort((a, b) => b.intelligence - a.intelligence);
+}
+
+function availableRecruitOfficers(cityId) {
+  return availableCityOfficers(cityId).sort((a, b) => b.leadership - a.leadership);
+}
+
+function recruitCostPer100(officer) {
+  if (!officer) return RECRUIT_COST_LOW;
+  if (officer.leadership >= 80) return RECRUIT_COST_HIGH;
+  if (officer.leadership >= 50) return RECRUIT_COST_MID;
+  return RECRUIT_COST_LOW;
+}
+
+function cityRecruitPopCap(city) {
+  return Math.floor((city.population * 2) / 10000) * RECRUIT_STEP;
+}
+
+function resolvedRecruitOfficerId(cityId) {
+  const available = availableRecruitOfficers(cityId);
+  if (cityId === ui.selectedCityId) {
+    if (ui.selectedRecruitOfficerId === "") return "";
+    if (ui.selectedRecruitOfficerId && available.some(o => o.id === ui.selectedRecruitOfficerId)) {
+      return ui.selectedRecruitOfficerId;
+    }
+  }
+  return available[0] ? available[0].id : "";
+}
+
+function selectedRecruitOfficer(cityId) {
+  const officerId = resolvedRecruitOfficerId(cityId);
+  return officerId ? officers.find(o => o.id === officerId) : null;
+}
+
+function selectedRecruitCostPer100(cityId) {
+  return recruitCostPer100(selectedRecruitOfficer(cityId));
+}
+
+function minAvailableRecruitCost(cityId) {
+  const available = availableRecruitOfficers(cityId);
+  return available[0] ? recruitCostPer100(available[0]) : RECRUIT_COST_LOW;
+}
+
+function maxRecruitable(city) {
+  if (!city) return 0;
+  const cost = selectedRecruitCostPer100(city.id);
+  const goldCap = Math.floor(gameState.gold / cost) * RECRUIT_STEP;
+  return Math.min(cityRecruitPopCap(city), goldCap);
+}
+
+function resolvedRecruitAmount(city) {
+  const max = maxRecruitable(city);
+  if (max < RECRUIT_STEP) return 0;
+  if (ui.recruitAmount === null) return max;
+  const stepped = Math.floor(ui.recruitAmount / RECRUIT_STEP) * RECRUIT_STEP;
+  return Math.min(max, Math.max(RECRUIT_STEP, stepped));
+}
+
+function recruitBlock(city, officerId) {
+  if (!city || city.owner !== playerFaction) return "notOwned";
+  if (cityRecruitedThisMonth(city.id)) return "alreadyRecruited";
+  if (cityRecruitPopCap(city) < RECRUIT_STEP) return "notEnoughPop";
+  const officer = officerId ? officers.find(o => o.id === officerId) : null;
+  if (gameState.gold < recruitCostPer100(officer)) return "notEnoughGold";
+  return null;
+}
+
+function recruitNoteText(block, city, amount, max, cost) {
+  if (block === "notOwned") return t("action.notOwned");
+  if (block === "alreadyRecruited") return t("action.alreadyRecruited");
+  if (block === "notEnoughPop") return t("action.recruitLowPop", { pop: formatNumber(RECRUIT_POP_MIN) });
+  if (block === "notEnoughGold") return t("action.notEnoughGold", { gold: cost });
+  return t("action.recruitCost", {
+    gold: cost * (amount / RECRUIT_STEP),
+    troops: formatNumber(amount),
+    max: formatNumber(max)
+  });
+}
+
+function endTurnPreview() {
+  let income = 0;
+  let pay = 0;
+  let grown = 0;
+  let eaten = 0;
+  let totalTroops = 0;
+  for (const city of getPlayerCities()) {
+    income += cityIncome(city);
+    pay += cityArmyPay(city);
+    grown += cityFoodGrown(city);
+    eaten += cityFoodEaten(city);
+    totalTroops += city.troops;
+  }
+  const goldShort = Math.max(0, -(gameState.gold + income - pay));
+  const foodShort = Math.max(0, -(gameState.food + grown - eaten));
+  const unpaid = goldShort * 100;
+  const unfed = foodShort;
+  const leaving = Math.min(totalTroops, Math.max(unpaid, unfed));
+  const reason = leaving === 0 ? null : unpaid > 0 && unfed > 0 ? "both" : unpaid > 0 ? "pay" : "food";
+  return { income, pay, grown, eaten, totalTroops, goldShort, foodShort, unpaid, unfed, leaving, reason };
+}
+
+function desertionMessageKey(reason, leaving) {
+  if (reason === "both") return "log.desertedBoth";
+  if (reason === "pay") return "log.desertedPay";
+  return leaving === 1 ? "log.desertedFoodOne" : "log.desertedFood";
+}
+
+function endTurnWarningText(preview) {
+  if (!preview.leaving) return "";
+  const troops = formatNumber(preview.leaving);
+  if (preview.reason === "both") return t("action.endTurnWarnBoth", { troops });
+  if (preview.reason === "pay") return t("action.endTurnWarnPay", { troops });
+  return t(preview.leaving === 1 ? "action.endTurnWarnFoodOne" : "action.endTurnWarnFood", { troops });
 }
 
 function resolvedDevelopOfficerId(cityId) {
@@ -402,35 +527,109 @@ function develop(cityId, kind = "agriculture", officerId) {
   };
 }
 
-function endTurn() {
-  let income = 0;
-  let pay = 0;
-  let grown = 0;
-  let eaten = 0;
-  for (const city of getPlayerCities()) {
-    income += cityIncome(city);
-    pay += cityArmyPay(city);
-    grown += cityFoodGrown(city);
-    eaten += cityFoodEaten(city);
-    city.population = city.population + Math.floor(city.population * 5 / 1000);
+function recruit(cityId, amount, officerId) {
+  const city = getCity(cityId);
+  if (officerId === undefined) officerId = resolvedRecruitOfficerId(cityId);
+  officerId = officerId || "";
+  const block = recruitBlock(city, officerId);
+  if (block === "notOwned") {
+    return { ok: false, messageKey: "log.selectOwned", vars: {} };
   }
-  gameState.gold = Math.max(0, gameState.gold + income - pay);
-  gameState.food = Math.max(0, gameState.food + grown - eaten);
-  advanceMonth();
-  gameState.actedCities = [];
-  gameState.actedOfficers = [];
+  if (block === "alreadyRecruited") {
+    return { ok: false, messageKey: "log.alreadyRecruited", vars: { city: city.id } };
+  }
+  if (block === "notEnoughPop") {
+    return { ok: false, messageKey: "log.recruitLowPop", vars: { city: city.id, pop: RECRUIT_POP_MIN } };
+  }
+  if (officerId) {
+    const officer = officers.find(o => o.id === officerId);
+    if (officer && officerActedThisMonth(officerId)) {
+      return { ok: false, messageKey: "log.officerActed", vars: { officer: officerId } };
+    }
+    if (!availableRecruitOfficers(cityId).some(o => o.id === officerId)) {
+      return { ok: false, messageKey: "log.officerUnavailable", vars: { city: city.id } };
+    }
+  }
+  const officer = officerId ? officers.find(o => o.id === officerId) : null;
+  const costPer100 = recruitCostPer100(officer);
+  const max = Math.min(cityRecruitPopCap(city), Math.floor(gameState.gold / costPer100) * RECRUIT_STEP);
+  if (block === "notEnoughGold") {
+    return { ok: false, messageKey: "log.recruitNotEnoughGold", vars: { gold: costPer100 } };
+  }
+  if (!Number.isInteger(amount) || amount < RECRUIT_STEP || amount > max || amount % RECRUIT_STEP !== 0) {
+    return { ok: false, messageKey: "log.recruitInvalidAmount", vars: { max } };
+  }
+  const gold = costPer100 * (amount / RECRUIT_STEP);
+  gameState.gold -= gold;
+  city.population -= amount;
+  city.troops += amount;
+  gameState.recruitedCities.push(city.id);
+  if (officerId) gameState.actedOfficers.push(officerId);
+  if (officerId) {
+    return {
+      ok: true,
+      messageKey: "log.recruitedOfficer",
+      vars: { officer: officerId, troops: amount, city: city.id, gold }
+    };
+  }
   return {
     ok: true,
-    messageKey: "log.endTurnFood",
-    vars: { income, pay, grown, eaten, year: gameState.year, month: gameState.month }
+    messageKey: "log.recruited",
+    vars: { troops: amount, city: city.id, gold }
   };
+}
+
+function removeDesertingSoldiers(leaving) {
+  let remaining = leaving;
+  const ranked = getPlayerCities()
+    .map((city, index) => ({ city, index }))
+    .sort((a, b) => b.city.troops - a.city.troops || a.index - b.index);
+  for (const { city } of ranked) {
+    if (remaining <= 0) break;
+    const take = Math.min(city.troops, remaining);
+    city.troops -= take;
+    remaining -= take;
+  }
+}
+
+function endTurn() {
+  const preview = endTurnPreview();
+  for (const city of getPlayerCities()) {
+    city.population = city.population + Math.floor(city.population * 5 / 1000);
+  }
+  gameState.gold = Math.max(0, gameState.gold + preview.income - preview.pay);
+  gameState.food = Math.max(0, gameState.food + preview.grown - preview.eaten);
+  if (preview.leaving > 0) removeDesertingSoldiers(preview.leaving);
+  advanceMonth();
+  gameState.actedCities = [];
+  gameState.recruitedCities = [];
+  gameState.actedOfficers = [];
+  const result = {
+    ok: true,
+    messageKey: "log.endTurnFood",
+    vars: {
+      income: preview.income,
+      pay: preview.pay,
+      grown: preview.grown,
+      eaten: preview.eaten,
+      year: gameState.year,
+      month: gameState.month
+    }
+  };
+  if (preview.leaving > 0) {
+    result.desertion = {
+      messageKey: desertionMessageKey(preview.reason, preview.leaving),
+      vars: { troops: preview.leaving }
+    };
+  }
+  return result;
 }
 
 function newGame() {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
   playerFaction = "liu";
-  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], actedOfficers: [] };
+  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [] };
   chronicle = [];
   gameInProgress = true;
   addLog("log.welcome");
@@ -442,6 +641,8 @@ function newGame() {
     logOpen: true,
     camera: { x: 0, y: 0, k: 1 },
     selectedOfficerId: null,
+    selectedRecruitOfficerId: null,
+    recruitAmount: null,
     sheet: null,
     saveStatus: null
   });
@@ -489,6 +690,14 @@ function isValidSave(data) {
       for (const id of state.actedOfficers) {
         if (typeof id !== "string" || !OFFICER_IDS.includes(id) || actedOfficers.has(id)) return false;
         actedOfficers.add(id);
+      }
+    }
+    if (state.recruitedCities !== undefined) {
+      if (!Array.isArray(state.recruitedCities)) return false;
+      const recruited = new Set();
+      for (const id of state.recruitedCities) {
+        if (typeof id !== "string" || !CITY_IDS.includes(id) || recruited.has(id)) return false;
+        recruited.add(id);
       }
     }
 
@@ -564,6 +773,7 @@ function buildSave() {
       gold: gameState.gold,
       food: gameState.food,
       actedCities: [...gameState.actedCities],
+      recruitedCities: [...(gameState.recruitedCities || [])],
       actedOfficers: [...gameState.actedOfficers]
     },
     cities: cities.map(city => ({
@@ -613,6 +823,7 @@ function applySave(data) {
     gold: data.gameState.gold,
     food: data.gameState.food === undefined ? START_FOOD : data.gameState.food,
     actedCities: [...data.gameState.actedCities],
+    recruitedCities: Array.isArray(data.gameState.recruitedCities) ? [...data.gameState.recruitedCities] : [],
     actedOfficers: Array.isArray(data.gameState.actedOfficers) ? [...data.gameState.actedOfficers] : []
   };
   for (const saved of data.cities) {
@@ -641,6 +852,8 @@ function continueGame() {
   if (gameInProgress) {
     ui.screen = "game";
     ui.selectedOfficerId = null;
+    ui.selectedRecruitOfficerId = null;
+    ui.recruitAmount = null;
     return true;
   }
   const data = readValidSave();
@@ -654,6 +867,8 @@ function continueGame() {
     logOpen: true,
     camera: { x: 0, y: 0, k: 1 },
     selectedOfficerId: null,
+    selectedRecruitOfficerId: null,
+    recruitAmount: null,
     sheet: null,
     saveStatus: null
   });
@@ -675,7 +890,7 @@ function logText({ key, vars }) {
   const resolved = { ...vars };
   if (vars.city) resolved.city = cityName(vars.city);
   if (vars.officer) resolved.officer = officerName(vars.officer);
-  for (const field of ["income", "pay", "gold", "grown", "eaten"]) {
+  for (const field of ["income", "pay", "gold", "grown", "eaten", "troops", "pop", "max"]) {
     if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
   }
   return t(key, resolved);
@@ -838,9 +1053,7 @@ function renderDrawer() {
     button.tabIndex = active ? 0 : -1;
     $(`panel-${tab}`).hidden = !active;
   }
-  for (const tab of ["military", "diplomacy"]) {
-    $(`panel-${tab}`).textContent = t("tab.later", { tab: t(`tab.${tab}`) });
-  }
+  $("panel-diplomacy").textContent = t("tab.later", { tab: t("tab.diplomacy") });
 
   // Domestic
   const agriBlock = developBlock(city, "agriculture");
@@ -859,6 +1072,8 @@ function renderDrawer() {
   $("develop-quick-note").textContent = summaryNote;
   $("develop-rail-note").textContent = summaryNote;
   renderOfficerPickers(city, agriBlock, commerceBlock);
+  renderRecruitPanel(city);
+  renderEndTurnWarnings();
   $("end-turn").disabled = false;
   $("end-turn-quick").disabled = false;
   $("end-turn-rail").disabled = false;
@@ -955,6 +1170,116 @@ function onOfficerPickerChange(event) {
   ui.selectedOfficerId = event.target.value;
   syncOfficerPickerValues();
   updateDevelopNotes();
+}
+
+function recruitOfficerOptionsHtml(cityId) {
+  const options = availableRecruitOfficers(cityId).map(officer => {
+    const cost = recruitCostPer100(officer);
+    return `<option value="${h(officer.id)}">${h(t("action.recruitOfficerOption", {
+      name: officerName(officer.id),
+      leadership: officer.leadership,
+      cost
+    }))}</option>`;
+  });
+  options.push(`<option value="">${h(t("action.recruitNoOfficer", { cost: RECRUIT_COST_LOW }))}</option>`);
+  return options.join("");
+}
+
+function recruitAmountOptionsHtml(max) {
+  if (max < RECRUIT_STEP) return `<option value="0">0</option>`;
+  const options = [];
+  for (let n = RECRUIT_STEP; n <= max; n += RECRUIT_STEP) {
+    options.push(`<option value="${n}">${h(formatNumber(n))}</option>`);
+  }
+  return options.join("");
+}
+
+function renderRecruitPanel(city) {
+  const owned = Boolean(city && city.owner === playerFaction);
+  const officerId = owned ? resolvedRecruitOfficerId(city.id) : "";
+  const cost = owned ? recruitCostPer100(officerId ? officers.find(o => o.id === officerId) : null) : RECRUIT_COST_LOW;
+  const max = owned ? maxRecruitable(city) : 0;
+  const amount = owned ? resolvedRecruitAmount(city) : 0;
+  const block = recruitBlock(city, officerId);
+  const officerLocked = !owned || cityRecruitedThisMonth(city.id) || cityRecruitPopCap(city) < RECRUIT_STEP ||
+    gameState.gold < minAvailableRecruitCost(city.id);
+  const controlsLocked = Boolean(block);
+
+  $("military-summary").textContent = city ? t("city.militarySummary", {
+    city: cityName(city.id),
+    population: formatNumber(city.population),
+    troops: formatNumber(city.troops)
+  }) : "";
+
+  $("recruit-officer-wrap").hidden = !owned;
+  $("recruit-amount-wrap").hidden = !owned;
+
+  const officerSelect = $("recruit-officer");
+  const officerHtml = owned ? recruitOfficerOptionsHtml(city.id) : "";
+  if (officerSelect.innerHTML !== officerHtml) officerSelect.innerHTML = officerHtml;
+  officerSelect.value = officerId;
+  officerSelect.disabled = officerLocked;
+
+  const amountSelect = $("recruit-amount");
+  const amountHtml = recruitAmountOptionsHtml(max);
+  if (amountSelect.innerHTML !== amountHtml) amountSelect.innerHTML = amountHtml;
+  amountSelect.value = String(amount);
+  amountSelect.disabled = controlsLocked || max < RECRUIT_STEP;
+
+  $("recruit-minus").disabled = controlsLocked || amount <= RECRUIT_STEP;
+  $("recruit-plus").disabled = controlsLocked || amount >= max || max < RECRUIT_STEP;
+  $("recruit-btn").disabled = controlsLocked;
+  $("recruit-note").textContent = recruitNoteText(block, city, amount, max, cost);
+}
+
+function updateRecruitControls() {
+  renderRecruitPanel(getCity(ui.selectedCityId));
+}
+
+function onRecruitOfficerChange(event) {
+  ui.selectedRecruitOfficerId = event.target.value;
+  updateRecruitControls();
+}
+
+function setRecruitAmount(next, max) {
+  if (max < RECRUIT_STEP) {
+    ui.recruitAmount = null;
+    return;
+  }
+  const clamped = Math.min(max, Math.max(RECRUIT_STEP, next));
+  ui.recruitAmount = clamped >= max ? null : clamped;
+}
+
+function onRecruitAmountChange(event) {
+  const city = getCity(ui.selectedCityId);
+  const max = maxRecruitable(city);
+  setRecruitAmount(Number(event.target.value), max);
+  updateRecruitControls();
+}
+
+function stepRecruitAmount(delta) {
+  const city = getCity(ui.selectedCityId);
+  const max = maxRecruitable(city);
+  const amount = resolvedRecruitAmount(city);
+  setRecruitAmount(amount + delta, max);
+  updateRecruitControls();
+  const minus = $("recruit-minus");
+  const plus = $("recruit-plus");
+  if ((delta < 0 && minus.disabled) || (delta > 0 && plus.disabled)) {
+    $("recruit-amount").focus({ preventScroll: true });
+  }
+}
+
+function renderEndTurnWarnings() {
+  const preview = endTurnPreview();
+  const text = endTurnWarningText(preview);
+  const show = preview.leaving > 0;
+  for (const id of ["end-turn-warning", "end-turn-warning-quick", "end-turn-warning-rail"]) {
+    const el = $(id);
+    el.hidden = !show;
+    el.textContent = show ? text : "";
+  }
+  $("city-quick").classList.toggle("has-end-turn-warning", show);
 }
 
 function officerLocation(o) {
@@ -1082,6 +1407,8 @@ function selectCity(id, fromList) {
   if (!getCity(id)) return;
   ui.selectedCityId = id;
   ui.selectedOfficerId = null;
+  ui.selectedRecruitOfficerId = null;
+  ui.recruitAmount = null;
   if (oneScreen() && fromList) {
     ui.sheet = null;
     centerOnCity(id);
@@ -1109,11 +1436,33 @@ function runDevelop(cityId, kind, closeAfter, endTurnFocusId) {
   }
 }
 
+function runRecruit(closeAfter) {
+  const city = getCity(ui.selectedCityId);
+  const result = recruit(ui.selectedCityId, resolvedRecruitAmount(city), resolvedRecruitOfficerId(ui.selectedCityId));
+  addLog(result.messageKey, result.vars);
+  saveGame();
+  if (result.ok) {
+    ui.selectedRecruitOfficerId = null;
+    ui.recruitAmount = null;
+  }
+  if (closeAfter) ui.sheet = null;
+  render();
+  if (closeAfter && sheetOpener && typeof sheetOpener.focus === "function") {
+    sheetOpener.focus();
+    sheetOpener = null;
+  } else if (result.ok) {
+    $("end-turn").focus({ preventScroll: true });
+  }
+}
+
 function runEndTurn(closeAfter, keepFocusId) {
   const result = endTurn();
   addLog(result.messageKey, result.vars);
+  if (result.desertion) addLog(result.desertion.messageKey, result.desertion.vars);
   saveGame();
   ui.selectedOfficerId = null;
+  ui.selectedRecruitOfficerId = null;
+  ui.recruitAmount = null;
   if (closeAfter) ui.sheet = null;
   render();
   if (closeAfter && sheetOpener && typeof sheetOpener.focus === "function") {
@@ -1187,6 +1536,11 @@ function bindInput() {
   for (const picker of OFFICER_PICKERS) {
     $(picker.select).addEventListener("change", onOfficerPickerChange);
   }
+  $("recruit-officer").addEventListener("change", onRecruitOfficerChange);
+  $("recruit-amount").addEventListener("change", onRecruitAmountChange);
+  $("recruit-minus").addEventListener("click", () => stepRecruitAmount(-RECRUIT_STEP));
+  $("recruit-plus").addEventListener("click", () => stepRecruitAmount(RECRUIT_STEP));
+  $("recruit-btn").addEventListener("click", () => runRecruit(oneScreen()));
   $("develop-agri").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", oneScreen(), "end-turn"));
   $("develop-commerce").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", oneScreen(), "end-turn"));
   $("develop-agri-quick").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", false, "end-turn-quick"));
