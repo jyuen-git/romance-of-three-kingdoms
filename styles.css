@@ -602,8 +602,11 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .stat-row { padding: 0; }
   .stat-row .bar { margin: 1px 0; }
   .city-details .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-3); }
-  .city-details .stat-row { font-size: var(--fs-min); gap: 0 var(--sp-2); }
+  .city-details .stat-row { font-size: var(--fs-min); gap: 0 var(--sp-2); line-height: 1.35; }
   .city-details .stat-row-wide { grid-column: 1 / -1; }
+  .city-icon svg { width: 44px; height: 48px; }
+  .city-details .holder-badge { margin-bottom: 0; }
+  .city { padding: 6px var(--sp-3); }
   .drawer { gap: var(--sp-2); }
   .drawer-body { gap: var(--sp-1); }
   .tab-panel { gap: var(--sp-1); }
