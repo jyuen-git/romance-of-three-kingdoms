@@ -176,6 +176,9 @@ let sheetOpener = null;
 let menuOpener = null;
 let historyOpener = null;
 let demoteOpener = null;
+let unusedActionsOpenerId = null;
+let unusedActionsCloseAfter = false;
+let unusedActionsKeepFocusId = null;
 let lastLayoutKey = "";
 
 const DEVELOP_COST = 100;
@@ -481,6 +484,14 @@ function selectedRecruitCostPer100(cityId) {
 function minAvailableRecruitCost(cityId) {
   const available = availableRecruitOfficers(cityId);
   return available[0] ? recruitCostPer100(available[0]) : RECRUIT_COST_LOW;
+}
+
+function cheapestRecruitOfficerId(cityId) {
+  const available = availableRecruitOfficers(cityId);
+  if (!available.length) return "";
+  return available.reduce((best, officer) =>
+    recruitCostPer100(officer) < recruitCostPer100(best) ? officer : best
+  ).id;
 }
 
 function maxRecruitable(city) {
@@ -1593,6 +1604,7 @@ function render() {
   renderHistory();
   renderSheets();
   renderMenuSaveStatus();
+  renderUnusedActionsDialog();
   if (ui.screen === "game") renderMap();
   lastLayoutKey = layoutKey();
 }
@@ -2429,6 +2441,87 @@ function runRecruit(closeAfter) {
   }
 }
 
+// Later actions such as marching can add another checker here.
+const UNUSED_ACTION_CHECKS = [
+  {
+    id: "develop",
+    labelKey: "action.unusedDevelop",
+    unused(city) {
+      return developBlock(city, "agriculture") === null || developBlock(city, "commerce") === null;
+    }
+  },
+  {
+    id: "recruit",
+    labelKey: "action.unusedRecruit",
+    unused(city) {
+      return recruitBlock(city, cheapestRecruitOfficerId(city.id)) === null;
+    }
+  }
+];
+
+function unusedActionReminders() {
+  const rows = [];
+  for (const city of getPlayerCities()) {
+    const actions = UNUSED_ACTION_CHECKS.filter(check => check.unused(city)).map(check => check.id);
+    if (actions.length) rows.push({ cityId: city.id, actions });
+  }
+  return rows;
+}
+
+function unusedActionLabel(kind) {
+  const check = UNUSED_ACTION_CHECKS.find(item => item.id === kind);
+  return check ? t(check.labelKey) : kind;
+}
+
+function unusedActionLine(row) {
+  return t("action.unusedCity", {
+    city: cityName(row.cityId),
+    actions: joinList(row.actions.map(unusedActionLabel))
+  });
+}
+
+function renderUnusedActionsDialog() {
+  const dialog = $("unused-actions-dialog");
+  if (!dialog || !dialog.open) return;
+  const list = $("unused-actions-list");
+  list.innerHTML = unusedActionReminders().map(row => `<li>${h(unusedActionLine(row))}</li>`).join("");
+}
+
+function openUnusedActionsDialog(closeAfter, keepFocusId, openerId) {
+  unusedActionsOpenerId = openerId;
+  unusedActionsCloseAfter = Boolean(closeAfter);
+  unusedActionsKeepFocusId = keepFocusId || null;
+  $("unused-actions-text").textContent = t("action.unusedTitle");
+  $("unused-actions-dialog").showModal();
+  renderUnusedActionsDialog();
+  $("unused-actions-end").focus();
+}
+
+function closeUnusedActionsDialog(endAnyway) {
+  const openerId = unusedActionsOpenerId;
+  const closeAfter = unusedActionsCloseAfter;
+  const keepFocusId = unusedActionsKeepFocusId;
+  unusedActionsOpenerId = null;
+  unusedActionsCloseAfter = false;
+  unusedActionsKeepFocusId = null;
+  if ($("unused-actions-dialog").open) $("unused-actions-dialog").close(endAnyway ? "end" : "back");
+  if (endAnyway) {
+    runEndTurn(closeAfter, keepFocusId);
+    return;
+  }
+  const target = openerId ? $(openerId) : null;
+  if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+}
+
+function requestEndTurn(closeAfter, keepFocusId, openerId) {
+  if ($("unused-actions-dialog").open) return;
+  if (!unusedActionReminders().length) {
+    runEndTurn(closeAfter, keepFocusId);
+    return;
+  }
+  openUnusedActionsDialog(closeAfter, keepFocusId, openerId);
+}
+
 function runEndTurn(closeAfter, keepFocusId) {
   const endingYear = gameState.year;
   const endingMonth = gameState.month;
@@ -2545,9 +2638,16 @@ function bindInput() {
   $("develop-commerce-quick").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", false, "end-turn-quick"));
   $("develop-agri-rail").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", false, "end-turn-rail"));
   $("develop-commerce-rail").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", false, "end-turn-rail"));
-  $("end-turn").addEventListener("click", () => runEndTurn(oneScreen()));
-  $("end-turn-quick").addEventListener("click", () => runEndTurn(false, "end-turn-quick"));
-  $("end-turn-rail").addEventListener("click", () => runEndTurn(false, "end-turn-rail"));
+  $("end-turn").addEventListener("click", () => requestEndTurn(oneScreen(), undefined, "end-turn"));
+  $("end-turn-quick").addEventListener("click", () => requestEndTurn(false, "end-turn-quick", "end-turn-quick"));
+  $("end-turn-rail").addEventListener("click", () => requestEndTurn(false, "end-turn-rail", "end-turn-rail"));
+  $("unused-actions-back").addEventListener("click", () => closeUnusedActionsDialog(false));
+  $("unused-actions-end").addEventListener("click", () => closeUnusedActionsDialog(true));
+  $("unused-actions-dialog").addEventListener("close", () => {
+    if ($("unused-actions-dialog").returnValue === "end") return;
+    if (!unusedActionsOpenerId) return;
+    closeUnusedActionsDialog(false);
+  });
   $("city-details-open").addEventListener("click", e => openSheet("city", e.currentTarget));
   $("chronicle-latest").addEventListener("click", e => openSheet("chronicle", e.currentTarget));
   $("sheet-close").addEventListener("click", closeSheet);
@@ -2604,7 +2704,7 @@ function bindInput() {
   });
 
   document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || $("menu-dialog").open || $("demote-dialog").open || $("new-game-dialog").open) return;
+    if (e.key !== "Escape" || $("menu-dialog").open || $("demote-dialog").open || $("new-game-dialog").open || $("unused-actions-dialog").open) return;
     if (ui.sheet) {
       e.preventDefault();
       closeSheet();

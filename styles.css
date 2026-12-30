@@ -644,6 +644,25 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 #demote-confirm-text { text-align: left; }
 .confirm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 
+/* Unused-action reminder at End Turn */
+.unused-actions-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+#unused-actions-text { text-align: left; }
+.unused-actions-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(46vh, 18rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+  font-size: max(15px, var(--fs-min));
+}
+.unused-actions-list li { padding: 2px 0; }
+
 @media (min-width: 1001px) and (pointer: fine),
        (min-width: 1001px) and (pointer: none),
        (min-width: 1501px) {
