@@ -10,17 +10,29 @@ function escapeHtml(value) {
   })[ch]);
 }
 
-function glyphWidth(tier, scale = 1) {
-  return { major: 24, regional: 18, town: 13 }[tier] * scale;
+// Stored city.size maps onto today's three drawings and roof tokens.
+const CITY_DRAWING = {
+  small: { width: 13, roof: "town", kind: "town" },
+  medium: { width: 18, roof: "regional", kind: "regional" },
+  large: { width: 24, roof: "major", kind: "major" }
+};
+
+function cityDrawing(size) {
+  return CITY_DRAWING[size] || CITY_DRAWING.small;
+}
+
+function glyphWidth(size, scale = 1) {
+  return cityDrawing(size).width * scale;
 }
 
 // Isometric walled compound with a faction banner on a pole.
-// Towns have one hall, regional cities a gatehouse and hall, major cities a palace with towers.
-function cityGlyph(x, y, tier, color, scale = 1) {
-  const w = glyphWidth(tier);
+// Small cities have one hall, medium cities a gatehouse and hall, large cities a palace with towers.
+function cityGlyph(x, y, size, color, scale = 1) {
+  const drawing = cityDrawing(size);
+  const w = drawing.width;
   const d = w * 0.55;
   const wall = w * 0.28;
-  const roof = `var(--map-roof-${tier})`;
+  const roof = `var(--map-roof-${drawing.roof})`;
   const line = 'stroke="var(--map-outline)" stroke-width="1" stroke-linejoin="round"';
   const iso = (cx, cy, rw) => `M${cx},${cy - rw * 0.55} L${cx + rw},${cy} L${cx},${cy + rw * 0.55} L${cx - rw},${cy} Z`;
   const block = (cx, cy, rw, hgt, fill, side) => `
@@ -34,7 +46,7 @@ function cityGlyph(x, y, tier, color, scale = 1) {
     regional: () => hall(0, -1, w * 0.48, 6) + hall(-w * 0.45, 4, w * 0.22, 3) + hall(w * 0.45, 4, w * 0.22, 3),
     major: () => hall(-w * 0.55, 0, w * 0.2, 7) + hall(w * 0.55, 0, w * 0.2, 7) +
       hall(0, 1, w * 0.45, 7) + hall(0, -9, w * 0.28, 4) + hall(0, d * 0.62, w * 0.2, 4)
-  }[tier]();
+  }[drawing.kind]();
   const px = -w * 0.8, top = -w - 14;
   const bw = w * 0.55 + 6, bh = w * 0.3 + 4;
   return `<g transform="translate(${x} ${y}) scale(${scale})">

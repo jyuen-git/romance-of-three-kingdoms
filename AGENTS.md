@@ -9,7 +9,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 **Repo:** https://github.com/jyuen-git/romance-of-three-kingdoms
 
 ## Current State
-- Prototype starting in month 7 of 201 with 8 warlords, 71 officers (including 5 free officers) and 20 cities
+- Prototype starting in month 7 of 201 with 8 warlords, 71 officers (including 5 free officers) and 20 cities. Each city stores `size` (`small`, `medium` or `large`) from `data/city-sizes.json`. On End Turn an owned city grows one size when Agriculture + Commerce meets the next size's `needs`. Gold, food and walls from that file are stored and checked, but not used or shown
 - Ink-on-parchment UI: Title/Setup screen, top bar, relief map with pan and zoom, right drawer with tabs, collapsible Chronicle, and a dated History view
 - English and Traditional Chinese (`en`, `zh-Hant`); the Chinese title is 三國演義
 - Turns are months (12 per year). Only End Turn advances the month: +5 gold per Commerce, −1 gold per 100 soldiers rounded down (gold floor 0), player-city population +0.5% rounded down, and food from Agriculture. A new game starts with `gameState.food` 6,000. Each owned city adds 200 food per Agriculture and each soldier eats 1 food (food floor 0). If gold cannot cover army pay, 100 soldiers leave for each gold short. If food cannot cover the army, 1 soldier leaves for each food short. If both are short, only the larger number leaves. Soldiers leave the player's city with the most troops first. Before End Turn, a warning by the button shows how many soldiers would leave
@@ -44,6 +44,8 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `index.html` — Title/Setup screen, HUD markup and History panel
 - `styles.css` — design tokens (`:root`) and layout
 - `game.js` — world data, game actions and `render()`
+- `data/officer-stats.json` — officer stats loaded at startup, with `data/officer-stats-fallback.js` for `file://` and bad values
+- `data/city-sizes.json` — city size `needs`, reserved `gold`/`food`/`walls`, and starting sizes, with `data/city-sizes-fallback.js` for `file://` and bad values
 - `map-data.js` — city positions keyed by city id, coastline, rivers, mountain ranges and plains
 - `map-art.js` — generates the relief terrain and territory borders from `map-data.js`
 - `map.js` — SVG map layers, selection, pan and zoom
@@ -52,12 +54,15 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `locales/en.json` and `locales/zh-Hant.json` — flat dictionaries with `domain.item` keys
 - `locales/fallback.js` — generated copy of the dictionaries for `file://` loading
 - `tools/locales.js` — checks key and placeholder parity, regenerates `locales/fallback.js` and then runs `tools/version.js`
+- `tools/officer-stats.js` — regenerates `data/officer-stats-fallback.js` from `data/officer-stats.json`
+- `tools/city-sizes.js` — regenerates `data/city-sizes-fallback.js` from `data/city-sizes.json`
 - `tools/version.js` — adds a content hash (`?v=...`) to every local CSS and JS URL in `index.html` and writes the page version to `index.html` and `version.json`
 - `version.json` — the current page version, checked by an inline script in `index.html`
 - `README.md` — basic overview
 
 ## Conventions
-- Game actions such as `develop(cityId, kind, officerId)` and `recruit(cityId, amount, officerId)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM. `endTurn()` may also return `desertion: { messageKey, vars }`.
+- Game actions such as `develop(cityId, kind, officerId)` and `recruit(cityId, amount, officerId)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM. `endTurn()` may also return `desertion: { messageKey, vars }` and `growth: [{ city, size, faction }]`.
+- `loadDataFile(path, fallback, noticeKey)` fetches a `data/*.json` file with no cache. If the whole file cannot be read over HTTP, it warns, records a title notice, and returns the fallback.
 - `render()` draws the UI from `gameState`, `cities`, `officers` and `ui`.
 - Every user-visible string lives in the locale files. Use named placeholders such as `{city}`.
 - After changing a locale file, run `node tools/locales.js` and commit the updated `locales/fallback.js`, `index.html` and `version.json`.
@@ -69,10 +74,10 @@ These specialized agents exist in the Grok chat system and coordinate work:
 ## Data Structures (current)
 - Faction: id, color, capital, ruler
 - Officer: id, faction (null for a free officer), leadership, force, intelligence, loyalty, location, and an optional `appears` year before which the officer is hidden
-- City: id, owner, population, importance (1–3, historical), agriculture, commerce, gold, troops, neighbors, and an optional `periodName` flag that shows the `period.<id>` name in the city details
+- City: id, owner, population, importance (1–3, historical), agriculture, commerce, gold, troops, neighbors, `size` (`small`, `medium` or `large`), and an optional `periodName` flag that shows the `period.<id>` name in the city details
 - Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`. City ids stay stable when a display name changes; `beiping` is shown as Ji 薊
 - Roads are the union of both directions of the neighbor lists
-- UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction, selectedOfficerId, selectedRecruitOfficerId, recruitAmount, historyOpen, historyFilter, historyFaction }` (`null` auto-picks the suggested officer or the current recruit maximum, `""` is No officer)
+- UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction, selectedOfficerId, selectedRecruitOfficerId, recruitAmount, historyOpen, historyFilter, historyFaction, dataNotices }` (`null` auto-picks the suggested officer or the current recruit maximum, `""` is No officer). `dataNotices` holds title-screen locale keys and is not saved
 - Chronicle entry: `{ key, vars }` plus optional `year`, `month`, `faction` and `kind`. Saves keep `SAVE_VERSION` 1 and write those fields only when present
 - Game state: `gameState { year, month, turn, gold, food, actedCities, recruitedCities, actedOfficers }`
 - Player starts as Liu Bei at Xinye in month 7 of 201

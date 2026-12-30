@@ -8,7 +8,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - Starts in month 7 of 201, with Liu Bei at Xinye
 - 8 warlords (Cao Cao, Liu Bei, Sun Quan, Yuan Shao, Liu Biao, Liu Zhang, Zhang Lu, Ma Teng)
 - 71 officers, including 5 free officers; some later officers appear in a set year. Each officer has Leadership, Force, Defense, Intelligence, Charm and Loyalty
-- 20 cities with ownership, values and positions based on the situation around 201
+- 20 cities with ownership, values and positions based on the situation around 201. Each city is Small, Medium or Large and can grow on End Turn when Agriculture + Commerce is high enough
 - Ink-on-parchment interface with a Title/Setup screen and a game HUD
 - Interactive relief map with pan and zoom, territory borders, roads and bannered city markers
 - City details drawer with Domestic, Military, Personnel and Diplomacy tabs, officer cards, a collapsible Chronicle and a dated History view
@@ -35,6 +35,8 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `game.js` — world data, game rules and rendering
 - `data/officer-stats.json` — Leadership, Force, Defense, Intelligence, Charm and Loyalty for every officer
 - `data/officer-stats-fallback.js` — generated copy of those stats for opening `index.html` as a file
+- `data/city-sizes.json` — size thresholds and each city's starting size
+- `data/city-sizes-fallback.js` — generated copy of those sizes for opening `index.html` as a file
 - `map-data.js` — city positions, coastline, rivers and terrain
 - `map-art.js` — generates the relief terrain and territory borders
 - `map.js` — map drawing, city selection, pan and zoom
@@ -44,6 +46,7 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `locales/fallback.js` — generated copy of the translations for opening `index.html` as a file
 - `tools/locales.js` — checks the locale files and regenerates `locales/fallback.js`
 - `tools/officer-stats.js` — regenerates `data/officer-stats-fallback.js` from `data/officer-stats.json`
+- `tools/city-sizes.js` — regenerates `data/city-sizes-fallback.js` from `data/city-sizes.json`
 - `tools/version.js` — versions the CSS and JS URLs in `index.html` and writes `version.json`
 - `version.json` — the current page version, used to reload a stale cached page
 
@@ -58,6 +61,23 @@ If a value is missing or not a whole number from 0 to 100, the game uses the fal
 
 ```
 node tools/officer-stats.js
+```
+
+so the fallback copy stays in sync.
+
+If the whole file cannot be read, the title screen says so and the game uses the built-in stats.
+
+## Editing city sizes
+Edit `data/city-sizes.json`. `small`, `medium` and `large` hold `gold`, `food` and `walls`. Medium and large also hold `needs`, a whole number from 1 to 200, and large `needs` must be above medium. `gold` and `food` are whole numbers 0 or more. `walls` is a number from 1 to 3. `cities` lists each city id as `small`, `medium` or `large`.
+
+On the live site, changing only that file is enough. Save the file and refresh. The game fetches `data/city-sizes.json` with no cache, so no tool needs to run. A changed starting size affects New Game only. Changed `needs` apply to Continue and New Game. Gold, food and walls are stored for a later feature and are not used or shown yet.
+
+If a value is missing or not allowed, the game uses the fallback copy and names the item in the browser console. If the whole file cannot be read, the title screen says so and the game uses the built-in city sizes.
+
+`data/city-sizes-fallback.js` is only for opening `index.html` as a file and for that recovery. After you change the JSON in this repository, run:
+
+```
+node tools/city-sizes.js
 ```
 
 so the fallback copy stays in sync.

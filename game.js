@@ -133,7 +133,7 @@ const officers = [
   { id: "jw", faction: null, location: "tianshui", appears: 222 }
 ];
 
-const initialCities = JSON.stringify(cities);
+let initialCities = JSON.stringify(cities);
 let initialOfficers = JSON.stringify(officers);
 
 let playerFaction = "liu"; // You play as Liu Bei
@@ -195,6 +195,23 @@ const STATS = ["leadership", "force", "defense", "intelligence", "charm", "loyal
 const STAT_MIN = 0;
 const STAT_MAX = 100;
 let officerBaseStats = {};
+const CITY_SIZE_IDS = ["small", "medium", "large"];
+const CITY_SIZE_NEEDS_MIN = 1;
+const CITY_SIZE_NEEDS_MAX = 200;
+const CITY_SIZE_WALLS_MIN = 1;
+const CITY_SIZE_WALLS_MAX = 3;
+const DEFAULT_CITY_SIZES = {
+  small: { gold: 500, food: 3000, walls: 1.4 },
+  medium: { needs: 120, gold: 1000, food: 6000, walls: 1.6 },
+  large: { needs: 180, gold: 2000, food: 12000, walls: 1.8 },
+  cities: {
+    luoyang: "medium", changan: "medium", xuchang: "large", ye: "large", xiangyang: "large",
+    chengdu: "large", jianye: "large", xiapi: "medium", hanzhong: "medium", jiangling: "medium",
+    xinye: "small", beiping: "medium", tianshui: "small", hefei: "small", changsha: "medium",
+    nanyang: "medium", shouchun: "medium", wuwei: "small", jianning: "small", jiangzhou: "medium"
+  }
+};
+let citySizeConfig = JSON.parse(JSON.stringify(DEFAULT_CITY_SIZES));
 
 // Roads are two-way: the union of every city's neighbor list.
 const roads = (() => {
@@ -235,11 +252,18 @@ function roadsOf(id) {
   return roads.filter(([a, b]) => a === id || b === id).map(([a, b]) => (a === id ? b : a));
 }
 
-// Tier score: one point per 10,000 people plus two per level of historical importance (1–3).
-function cityTier(city) {
-  const score = city.population / 10000 + city.importance * 2;
-  if (score >= 11) return "major";
-  return score >= 7 ? "regional" : "town";
+function isCitySize(value) {
+  return CITY_SIZE_IDS.includes(value);
+}
+
+function nextCitySize(size) {
+  if (size === "small") return "medium";
+  if (size === "medium") return "large";
+  return null;
+}
+
+function cityGrowthTotal(city) {
+  return city.agriculture + city.commerce;
 }
 
 function officerRole(officer) {
@@ -611,6 +635,7 @@ function endTurn() {
   gameState.gold = Math.max(0, gameState.gold + preview.income - preview.pay);
   gameState.food = Math.max(0, gameState.food + preview.grown - preview.eaten);
   if (preview.leaving > 0) removeDesertingSoldiers(preview.leaving);
+  const growth = growCities();
   advanceMonth();
   gameState.actedCities = [];
   gameState.recruitedCities = [];
@@ -631,7 +656,23 @@ function endTurn() {
       vars: { troops: preview.leaving }
     };
   }
+  result.growth = growth;
   return result;
+}
+
+// Owned cities grow at most one size when Agriculture + Commerce meets the next size's needs.
+function growCities() {
+  const grown = [];
+  for (const city of cities) {
+    if (!city.owner) continue;
+    const next = nextCitySize(city.size);
+    if (!next) continue;
+    const needs = citySizeConfig[next] && citySizeConfig[next].needs;
+    if (!Number.isInteger(needs) || cityGrowthTotal(city) < needs) continue;
+    city.size = next;
+    grown.push({ city: city.id, size: next, faction: city.owner });
+  }
+  return grown;
 }
 
 function newGame() {
@@ -782,6 +823,108 @@ async function loadOfficerStats() {
   initialOfficers = JSON.stringify(officers);
 }
 
+// ---------- City sizes ----------
+// data/city-sizes.json is the live source. The fallback copy covers file://
+// loading and any missing or invalid value. Gold, food and walls are stored
+// for a later feature and are not used or shown yet.
+
+function fallbackCitySizes() {
+  return isPlainObject(window.ROTK_CITY_SIZES_FALLBACK) ? window.ROTK_CITY_SIZES_FALLBACK : DEFAULT_CITY_SIZES;
+}
+
+function isNeedsValue(value) {
+  return Number.isInteger(value) && value >= CITY_SIZE_NEEDS_MIN && value <= CITY_SIZE_NEEDS_MAX;
+}
+
+function isWallsValue(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= CITY_SIZE_WALLS_MIN && value <= CITY_SIZE_WALLS_MAX;
+}
+
+function fallbackSizeEntry(fallback, size) {
+  if (isPlainObject(fallback) && isPlainObject(fallback[size])) return fallback[size];
+  return DEFAULT_CITY_SIZES[size];
+}
+
+function fallbackCityStart(fallback, id) {
+  const cities = isPlainObject(fallback) && isPlainObject(fallback.cities) ? fallback.cities : {};
+  if (isCitySize(cities[id])) return cities[id];
+  return DEFAULT_CITY_SIZES.cities[id];
+}
+
+function resolveSizeField(entry, backup, size, field, valid, message) {
+  const value = isPlainObject(entry) ? entry[field] : undefined;
+  if (valid(value)) return value;
+  if (isPlainObject(entry)) console.warn(`city-sizes: ${size} ${field} ${message}`);
+  else console.warn(`city-sizes: missing ${size} ${field}`);
+  return valid(backup[field]) ? backup[field] : DEFAULT_CITY_SIZES[size][field];
+}
+
+function resolveCitySizes(raw, fallback) {
+  if (!isPlainObject(raw)) {
+    console.warn("city-sizes: data file is not an object; using the fallback copy");
+    raw = fallback;
+  }
+  const resolved = { cities: {} };
+  for (const size of CITY_SIZE_IDS) {
+    const entry = isPlainObject(raw[size]) ? raw[size] : null;
+    const backup = fallbackSizeEntry(fallback, size);
+    if (!entry) {
+      console.warn(`city-sizes: missing ${size}`);
+      resolved[size] = {
+        gold: isWholeNumber(backup.gold, 0) ? backup.gold : DEFAULT_CITY_SIZES[size].gold,
+        food: isWholeNumber(backup.food, 0) ? backup.food : DEFAULT_CITY_SIZES[size].food,
+        walls: isWallsValue(backup.walls) ? backup.walls : DEFAULT_CITY_SIZES[size].walls
+      };
+      if (size !== "small") {
+        resolved[size].needs = isNeedsValue(backup.needs) ? backup.needs : DEFAULT_CITY_SIZES[size].needs;
+      }
+      continue;
+    }
+    const config = {
+      gold: resolveSizeField(entry, backup, size, "gold", value => isWholeNumber(value, 0), "is not a whole number 0 or more"),
+      food: resolveSizeField(entry, backup, size, "food", value => isWholeNumber(value, 0), "is not a whole number 0 or more"),
+      walls: resolveSizeField(entry, backup, size, "walls", isWallsValue, "is not a number from 1 to 3")
+    };
+    if (size !== "small") {
+      config.needs = resolveSizeField(entry, backup, size, "needs", isNeedsValue, "is not a whole number from 1 to 200");
+    }
+    resolved[size] = config;
+  }
+  if (!(resolved.large.needs > resolved.medium.needs)) {
+    console.warn(`city-sizes: medium needs ${resolved.medium.needs} and large needs ${resolved.large.needs}: large must be above medium`);
+    const mediumBackup = fallbackSizeEntry(fallback, "medium");
+    const largeBackup = fallbackSizeEntry(fallback, "large");
+    resolved.medium.needs = isNeedsValue(mediumBackup.needs) ? mediumBackup.needs : DEFAULT_CITY_SIZES.medium.needs;
+    resolved.large.needs = isNeedsValue(largeBackup.needs) ? largeBackup.needs : DEFAULT_CITY_SIZES.large.needs;
+  }
+  const rawCities = isPlainObject(raw.cities) ? raw.cities : null;
+  if (!rawCities) console.warn("city-sizes: missing cities");
+  for (const id of CITY_IDS) {
+    const value = rawCities ? rawCities[id] : undefined;
+    if (isCitySize(value)) {
+      resolved.cities[id] = value;
+    } else {
+      if (rawCities) console.warn(`city-sizes: ${id} start is not small, medium or large`);
+      resolved.cities[id] = fallbackCityStart(fallback, id);
+    }
+  }
+  return resolved;
+}
+
+function applyCitySizes() {
+  for (const city of cities) {
+    city.size = citySizeConfig.cities[city.id] || DEFAULT_CITY_SIZES.cities[city.id];
+  }
+}
+
+async function loadCitySizes() {
+  const fallback = fallbackCitySizes();
+  const raw = await loadDataFile("data/city-sizes.json", fallback, "menu.citySizesUnreadable");
+  citySizeConfig = resolveCitySizes(raw, fallback);
+  applyCitySizes();
+  initialCities = JSON.stringify(cities);
+}
+
 // ---------- Saves ----------
 // One slot in localStorage. Extra fields are ignored so later features can extend the format.
 
@@ -836,6 +979,7 @@ function isValidSave(data) {
       if (city.owner !== null && !isFactionId(city.owner)) return false;
       if (!isWholeNumber(city.population, 0) || !isWholeNumber(city.agriculture, 0) || city.agriculture > AGRI_MAX) return false;
       if (!isWholeNumber(city.commerce, 0) || city.commerce > COMMERCE_MAX || !isWholeNumber(city.gold, 0) || !isWholeNumber(city.troops, 0)) return false;
+      if (city.size !== undefined && !isCitySize(city.size)) return false;
     }
 
     if (!Array.isArray(data.officers) || data.officers.length !== OFFICER_IDS.length) return false;
@@ -915,7 +1059,8 @@ function buildSave() {
       agriculture: city.agriculture,
       commerce: city.commerce,
       gold: city.gold,
-      troops: city.troops
+      troops: city.troops,
+      size: city.size
     })),
     officers: officers.map(officer => {
       const base = officerBaseStats[officer.id] || officer;
@@ -978,6 +1123,7 @@ function applySave(data) {
     city.commerce = saved.commerce;
     city.gold = saved.gold;
     city.troops = saved.troops;
+    if (isCitySize(saved.size)) city.size = saved.size;
   }
   applyBaseStats();
   for (const saved of data.officers) {
@@ -1039,6 +1185,7 @@ function continueGame() {
 const cityName = (id, locale) => t(`city.${id}`, null, locale);
 const officerName = (id, locale) => t(`officer.${id}`, null, locale);
 const factionName = (id, locale) => t(`faction.${id || "none"}`, null, locale);
+const sizeName = (id, locale) => t(`size.${id}`, null, locale);
 
 function joinList(items) {
   return items.length ? items.join(t("app.listSeparator")) : t("app.none");
@@ -1048,6 +1195,7 @@ function logText({ key, vars }) {
   const resolved = { ...vars };
   if (vars.city) resolved.city = cityName(vars.city);
   if (vars.officer) resolved.officer = officerName(vars.officer);
+  if (vars.size) resolved.size = sizeName(vars.size);
   for (const field of ["income", "pay", "gold", "grown", "eaten", "troops", "pop", "max"]) {
     if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
   }
@@ -1132,6 +1280,7 @@ function renderTitle() {
   const notices = $("title-notices");
   const hasNotices = ui.dataNotices.length > 0;
   $("title-screen").classList.toggle("has-data-notice", hasNotices);
+  $("title-screen").classList.toggle("has-multiple-notices", ui.dataNotices.length > 1);
   notices.hidden = !hasNotices;
   notices.innerHTML = hasNotices
     ? ui.dataNotices.map(key => `<p class="title-notice">${h(t(key))}</p>`).join("")
@@ -1179,10 +1328,25 @@ function statRow(labelKey, value, pct, wide) {
   return `<div class="stat-row${wide ? " stat-row-wide" : ""}"><dt>${h(t(labelKey))}</dt><dd class="num">${h(value)}</dd>${bar}</div>`;
 }
 
+function growthRow(city) {
+  const next = nextCitySize(city.size);
+  if (!next) {
+    return `<div class="stat-row stat-row-wide stat-row-growth"><dt>${h(t("city.growth"))}</dt><dd>${h(t("city.growthMax"))}</dd></div>`;
+  }
+  const total = cityGrowthTotal(city);
+  const needs = citySizeConfig[next].needs;
+  const ready = total >= needs;
+  const pct = ready ? 100 : Math.min(100, Math.round((total / needs) * 100));
+  const text = ready
+    ? t("city.growthReady")
+    : t("city.growthProgress", { current: total, needs, size: sizeName(next) });
+  return `<div class="stat-row stat-row-wide stat-row-growth${ready ? " is-ready" : ""}"><dt>${h(t("city.growth"))}</dt><dd class="num">${h(text)}</dd><div class="bar"><span class="${ready ? "high" : ""}" style="width:${pct}%"></span></div></div>`;
+}
+
 function renderDrawer() {
   const city = getCity(ui.selectedCityId);
   const color = factionColor(city.owner);
-  const tier = cityTier(city);
+  const size = city.size;
   const owned = city.owner === playerFaction;
   const other = otherLocale();
   const here = officersAt(city.id);
@@ -1192,12 +1356,12 @@ function renderDrawer() {
     <div class="eyebrow">${h(t("city.details"))}</div>
     <div class="city-head">
       <div class="city-icon">
-        <svg viewBox="-40 -58 80 88" width="56" height="62" overflow="visible" aria-hidden="true">${cityGlyph(0, 0, tier, color, 24 / glyphWidth(tier))}</svg>
+        <svg viewBox="-40 -58 80 88" width="56" height="62" overflow="visible" aria-hidden="true">${cityGlyph(0, 0, size, color, 24 / glyphWidth(size))}</svg>
         ${troopBadge(city.troops)}
       </div>
       <div>
         <h2 class="city-name">${h(cityName(city.id))}</h2>
-        <div class="muted">${h(t("city.subtitle", { other: cityName(city.id, other), tier: t(`tier.${tier}`) }))}</div>
+        <div class="muted">${h(t("city.subtitle", { other: cityName(city.id, other), size: sizeName(size) }))}</div>
         ${city.periodName ? `<div class="muted period-name">${h(t(`period.${city.id}`))}</div>` : ""}
         <div class="holder-badge">${h(t("city.holder", { faction: factionName(city.owner) }))}</div>
       </div>
@@ -1207,6 +1371,7 @@ function renderDrawer() {
       ${statRow("city.troops", formatNumber(city.troops))}
       ${statRow("city.agriculture", formatNumber(city.agriculture), city.agriculture)}
       ${statRow("city.commerce", formatNumber(city.commerce), city.commerce)}
+      ${owned ? growthRow(city) : ""}
       ${owned ? statRow("city.income", t("city.incomeValue", { gold: formatNumber(cityIncome(city)) })) : ""}
       ${owned ? statRow("city.armyPay", t("city.armyPayValue", { gold: formatNumber(cityArmyPay(city)) })) : ""}
       ${owned ? statRow("city.foodGrown", t("city.foodGrownValue", { food: formatNumber(cityFoodGrown(city)) })) : ""}
@@ -1789,6 +1954,13 @@ function runEndTurn(closeAfter, keepFocusId) {
   const reportMeta = { faction: playerFaction, kind: "report", year: endingYear, month: endingMonth };
   addLog(result.messageKey, result.vars, reportMeta);
   if (result.desertion) addLog(result.desertion.messageKey, result.desertion.vars, reportMeta);
+  for (const grown of result.growth || []) {
+    addLog(
+      "log.cityGrew",
+      { city: grown.city, size: grown.size },
+      { faction: grown.faction, kind: "report", year: endingYear, month: endingMonth }
+    );
+  }
   saveGame();
   ui.selectedOfficerId = null;
   ui.selectedRecruitOfficerId = null;
@@ -1965,6 +2137,7 @@ function bindInput() {
 document.addEventListener("DOMContentLoaded", async () => {
   await loadLocales();
   await loadOfficerStats();
+  await loadCitySizes();
   ui.lang = currentLocale;
   initMap();
   bindInput();

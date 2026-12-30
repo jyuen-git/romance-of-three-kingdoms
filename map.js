@@ -9,6 +9,8 @@ const DRAG_THRESHOLD = 5;
 const LABEL_SIDES = ["below", "left", "right", "above", "below-left", "below-right", "above-left", "above-right"];
 const LABEL_OFFSETS = [0, 6, 12, 18, 26, 36];
 const LABEL_GAP_MAX = 28;
+const SIZE_RANK = { small: 1, medium: 2, large: 3 };
+const SIZE_LABEL_SCALE = { small: 1, medium: 1.08, large: 1.2 };
 
 let mapDrag = null;
 let hoveredCityId = null;
@@ -165,7 +167,7 @@ function nearestNeighborDistance(cityId) {
 function hitRadius(cityId) {
   const finger = HIT_RADIUS_PX * unitsPerPixel();
   const room = cityId ? nearestNeighborDistance(cityId) * 0.48 : finger;
-  return Math.max(HIT_RADIUS, Math.min(finger, room), cityId ? glyphWidth(cityTier(getCity(cityId))) : 0);
+  return Math.max(HIT_RADIUS, Math.min(finger, room), cityId ? glyphWidth(getCity(cityId).size) : 0);
 }
 
 // Labels shrink by 1/√k as the map zooms in, but never below 13 screen pixels.
@@ -468,8 +470,8 @@ function labelBox(group) {
 
 function applyLabelSide(group, city, side, size, extra = 0) {
   const p = CITY_POSITIONS[city.id];
-  const w = glyphWidth(cityTier(city));
-  const fs = size * { major: 1.2, regional: 1.08, town: 1 }[cityTier(city)];
+  const w = glyphWidth(city.size);
+  const fs = size * (SIZE_LABEL_SCALE[city.size] || 1);
   const [x, y, anchor] = labelAnchor(side, p, w, fs, extra);
   const text = group.querySelector("text");
   text.setAttribute("x", x);
@@ -586,7 +588,7 @@ function layoutLabels(size) {
     };
   }).sort((a, b) => {
     if (a.selected !== b.selected) return a.selected ? -1 : 1;
-    return b.city.importance - a.city.importance;
+    return (SIZE_RANK[b.city.size] - SIZE_RANK[a.city.size]) || (b.city.importance - a.city.importance);
   });
 
   const placed = [];
@@ -665,25 +667,25 @@ function renderMap() {
 
   document.getElementById("layer-cities").innerHTML = ordered.map(c => {
     const p = CITY_POSITIONS[c.id];
-    const tier = cityTier(c);
+    const size = c.size;
     const color = factionColor(c.owner);
     const selected = c.id === ui.selectedCityId;
     return `<g class="map-city" data-city="${c.id}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${escapeHtml(cityName(c.id))}">
-      <circle cx="${p.x}" cy="${p.y}" r="${Math.max(hitRadius(c.id), glyphWidth(tier))}" fill="transparent"/>
-      ${selected ? `<circle class="selected-ring" cx="${p.x}" cy="${p.y}" r="${glyphWidth(tier) + 8}" fill="var(--map-select)" fill-opacity="0.25" stroke="var(--map-select)" stroke-width="2.5"/>` : ""}
-      ${cityGlyph(p.x, p.y, tier, color)}
-      ${c.owner === playerFaction ? `<circle cx="${p.x + glyphWidth(tier) + 1}" cy="${p.y + glyphWidth(tier) * 0.45}" r="4.5" fill="var(--map-mine)" stroke="var(--map-outline)" stroke-width="1.2"/>` : ""}
+      <circle cx="${p.x}" cy="${p.y}" r="${Math.max(hitRadius(c.id), glyphWidth(size))}" fill="transparent"/>
+      ${selected ? `<circle class="selected-ring" cx="${p.x}" cy="${p.y}" r="${glyphWidth(size) + 8}" fill="var(--map-select)" fill-opacity="0.25" stroke="var(--map-select)" stroke-width="2.5"/>` : ""}
+      ${cityGlyph(p.x, p.y, size, color)}
+      ${c.owner === playerFaction ? `<circle cx="${p.x + glyphWidth(size) + 1}" cy="${p.y + glyphWidth(size) * 0.45}" r="4.5" fill="var(--map-mine)" stroke="var(--map-outline)" stroke-width="1.2"/>` : ""}
     </g>`;
   }).join("");
 
   const size = labelSize();
   const cityLabels = ordered.map(c => {
     const p = CITY_POSITIONS[c.id];
-    const tier = cityTier(c);
-    const w = glyphWidth(tier);
-    const fs = size * { major: 1.2, regional: 1.08, town: 1 }[tier];
+    const citySize = c.size;
+    const w = glyphWidth(citySize);
+    const fs = size * (SIZE_LABEL_SCALE[citySize] || 1);
     const [x, y, anchor] = labelAnchor(p.label, p, w, fs, 0);
-    const classes = ["city-label", tier];
+    const classes = ["city-label", citySize];
     if (c.id === ui.selectedCityId) classes.push("selected");
     if (c.owner === playerFaction) classes.push("mine");
     return `<g class="${classes.join(" ")}" data-label="${c.id}">
@@ -709,7 +711,7 @@ function renderOverlay() {
   const c = hoveredCityId && getCity(hoveredCityId);
   if (!c) { overlay.innerHTML = ""; return; }
   const p = CITY_POSITIONS[c.id];
-  const r = glyphWidth(cityTier(c)) + 7;
+  const r = glyphWidth(c.size) + 7;
   const size = labelSize();
   const ring = c.id === ui.selectedCityId ? "" :
     `<circle class="hover-ring" cx="${p.x}" cy="${p.y}" r="${r}" fill="none" stroke="var(--map-label)" stroke-width="1.5" stroke-dasharray="3 2"/>`;
