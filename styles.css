@@ -307,7 +307,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 
 /* Officers */
 .officer-card {
-  display: flex; gap: var(--sp-3);
+  display: flex; align-items: flex-start; gap: var(--sp-3);
   padding: var(--sp-3);
   background: var(--panel);
   border: 1px solid var(--line); border-left: 5px solid var(--faction);
@@ -336,9 +336,10 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   font-weight: 600;
   white-space: nowrap;
 }
-.officer-stats { display: grid; grid-template-columns: auto 1fr auto; gap: 2px var(--sp-2); align-items: center; margin-top: var(--sp-1); font-size: var(--fs-min); }
+.officer-stats { display: grid; grid-template-columns: auto 1fr auto; gap: 2px var(--sp-2); align-items: center; margin-top: var(--sp-1); font-size: var(--fs-min); line-height: 1.35; }
 .officer-stats .bar { height: 6px; }
-.officer-stats .num { text-align: right; min-width: 26px; }
+.officer-stats .num { text-align: right; min-width: 28px; }
+.officer-stats .num.high { color: var(--vermilion); font-weight: 700; }
 
 .officer-row {
   display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0;
@@ -352,11 +353,18 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   font-family: var(--font-serif); font-weight: 700; line-height: 1;
   background: var(--parchment); border: 2px solid var(--faction); border-radius: var(--radius-sm);
 }
-.row-body { display: grid; min-width: 0; }
+.row-body { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .row-head .officer-name { font-size: 15px; }
 .role-icon { flex: none; }
-.row-stats { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); font-size: var(--fs-min); }
+.row-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.25fr);
+  gap: 2px var(--sp-2);
+  font-size: var(--fs-min);
+  line-height: 1.35;
+}
+.row-stats > span { white-space: nowrap; }
 .row-stats .high { color: var(--vermilion); font-weight: 700; }
 
 /* Chronicle */
