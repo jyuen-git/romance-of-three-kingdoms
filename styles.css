@@ -67,7 +67,18 @@ button {
 }
 button:hover:not(:disabled) { background: var(--parchment-deep); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-button:focus-visible, .map-city:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 2px; }
+button:focus-visible, select:focus-visible, .map-city:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 2px; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 button.primary { background: var(--vermilion); color: var(--panel); }
 button.primary:hover:not(:disabled) { background: #9E3122; }
 button.dark { background: var(--ink); color: var(--parchment); white-space: nowrap; }
@@ -182,6 +193,37 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
 .develop-option { display: grid; gap: var(--sp-1); min-width: 0; }
 .develop-actions button { min-width: 0; width: 100%; padding: 6px var(--sp-2); }
 .develop-note { min-height: calc(var(--fs-min) * 1.62 * 2); }
+.officer-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.officer-picker label {
+  flex: none;
+  font-size: var(--fs-min);
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.officer-picker select {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: max(14px, var(--fs-min));
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.officer-picker select:hover:not(:disabled) { background: var(--parchment-deep); }
+.officer-picker select:disabled { opacity: 0.5; cursor: not-allowed; }
 #layer-sea, #layer-terrain, #layer-borders, #layer-rivers, #layer-roads, #layer-overlay { pointer-events: none; }
 .banner { filter: brightness(1.25) saturate(1.2); }
 #layer-borders { opacity: 0.6; }
@@ -250,6 +292,24 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .officer-body { flex: 1; min-width: 0; }
 .officer-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--sp-1); }
 .officer-name { font-family: var(--font-serif); font-size: 17px; }
+.officer.is-acted { background: var(--parchment); }
+.officer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+.acted-badge {
+  display: inline-block;
+  padding: 0 var(--sp-2);
+  background: var(--parchment-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--fs-min);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .officer-stats { display: grid; grid-template-columns: auto 1fr auto; gap: 2px var(--sp-2); align-items: center; margin-top: var(--sp-1); font-size: var(--fs-min); }
 .officer-stats .bar { height: 6px; }
 .officer-stats .num { text-align: right; min-width: 26px; }
@@ -335,17 +395,19 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   }
   .chronicle { flex: none; }
   .log { height: 56px; max-height: 56px; }
-  .city-details { padding: var(--sp-2); }
+  .city-details { padding: 6px; }
   .city-details .eyebrow { display: none; }
   .city-head { margin: 0 0 var(--sp-1); }
   .city-name { font-size: 20px; }
-  .stat-row { padding: 1px 0; }
+  .stat-row { padding: 0; }
   .stat-row .bar { margin: 1px 0; }
   .city-details .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-3); }
   .city-details .stat-row { font-size: var(--fs-min); gap: 0 var(--sp-2); }
   .city-details .stat-row-wide { grid-column: 1 / -1; }
   .drawer { gap: var(--sp-2); }
-  .drawer-body { gap: var(--sp-2); }
+  .drawer-body { gap: var(--sp-1); }
+  .tab-panel { gap: var(--sp-1); }
+  #panel-domestic .section-title { margin-top: 0; }
 }
 
 @media (min-width: 1001px) and (max-height: 740px) and (pointer: fine),
@@ -364,7 +426,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 }
 
 @media (pointer: coarse) {
-  button, .lang-btn, .bar-btn, .tabs button, .icon-btn, .compact-btn, .city, .officer-row { min-height: 44px; }
+  button, .lang-btn, .bar-btn, .tabs button, .icon-btn, .compact-btn, .city, .officer-row, select { min-height: 44px; }
   button.icon-btn { min-width: 44px; min-height: 44px; }
 }
 
@@ -387,8 +449,12 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     min-height: 0;
   }
   button, .lang-btn, .bar-btn, .tabs button, .icon-btn, .compact-btn, .city, .officer-row,
-  .city-details-open, .game-nav button, .chronicle-latest, .sheet-close {
+  .city-details-open, .game-nav button, .chronicle-latest, .sheet-close, select {
     min-height: 44px;
+  }
+  .officer-picker select {
+    min-height: 44px;
+    font-size: 16px;
   }
   button.icon-btn, .sheet-close { min-width: 44px; min-height: 44px; }
 
@@ -501,29 +567,32 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   }
   .city-quick {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "text details"
+      "stats stats"
+      "picker picker"
+      "actions actions"
+      "note note";
     justify-content: stretch;
-    gap: var(--sp-2);
+    gap: 4px 8px;
     flex: none;
     margin: 0;
-    padding: 8px;
+    padding: 6px 8px;
     background: var(--panel);
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
   }
-  .city-quick-main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 8px;
-    align-items: center;
-  }
-  .city-quick-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+  .city-quick-text { grid-area: text; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
   .city-quick-text strong { font-family: var(--font-serif); font-size: 17px; }
   .city-quick-holder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-  .city-details-open { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 4px 10px; }
-  #city-quick-stats { display: block; grid-column: 1 / -1; font-size: var(--fs-min); }
-  .city-quick-controls { display: grid; gap: var(--sp-1); min-width: 0; }
+  .city-details-open { grid-area: details; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 4px 10px; }
+  #city-quick-stats { grid-area: stats; display: block; font-size: var(--fs-min); }
+  #develop-officer-quick-wrap { grid-area: picker; }
+  #develop-officer-quick { min-height: 44px; font-size: 16px; }
   .city-quick-actions {
+    grid-area: actions;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     gap: 6px;
@@ -544,6 +613,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     min-height: 48px;
     padding: 6px 10px;
   }
+  #develop-quick-note { grid-area: note; }
   .develop-quick-note { min-height: 1.5em; }
   html[lang="zh-Hant"] .develop-quick-note { min-height: 1.62em; }
   .domestic-food {
@@ -719,14 +789,33 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     .chronicle-latest { grid-area: latest; -webkit-line-clamp: 2; line-clamp: 2; }
     .city-quick {
       grid-area: city;
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto auto;
+      align-content: end;
+      gap: 2px 4px;
+      grid-template-areas:
+        "text text"
+        "stats stats"
+        "details picker"
+        "actions actions"
+        "note note";
       min-height: 0;
       overflow: hidden;
-      align-content: stretch;
     }
-    .city-quick-main { flex: 1 1 auto; min-height: 0; }
-    .city-quick-controls { flex: none; margin-top: auto; display: grid; gap: 2px; }
+    #develop-officer-quick-wrap label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    #city-details-open { padding: 4px 8px; font-size: var(--fs-min); }
+    #develop-officer-quick { min-height: 44px; padding: 4px 6px; font-size: var(--fs-min); }
     .city-quick-actions {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -786,11 +875,26 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     .status-year { font-size: 17px; }
     .chronicle-latest { font-size: 15px; min-height: 48px; }
     .city-quick {
-      grid-template-columns: minmax(0, 1fr) minmax(360px, 460px);
+      grid-template-columns: minmax(0, 1fr) auto minmax(340px, 460px);
+      grid-template-areas:
+        "text details picker"
+        "stats stats actions"
+        "stats stats note";
       align-items: center;
+      gap: 4px 12px;
       padding: 10px 12px;
     }
-    .city-quick-main { align-content: center; }
+    #city-quick-stats { align-self: start; }
+    #develop-officer-quick-wrap label {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip: auto;
+      white-space: nowrap;
+    }
+    #develop-officer-quick { min-height: 44px; font-size: 16px; }
     #develop-agri-quick, #develop-commerce-quick, #end-turn-quick { min-height: 52px; }
     #end-turn-quick { min-width: 100px; padding: 6px 12px; }
     .game-nav button { min-height: 56px; font-size: 16px; }
@@ -836,7 +940,8 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
       overscroll-behavior: contain;
     }
     .city-rail #city-details .eyebrow { display: none; }
-    .city-rail-controls { flex: none; display: grid; gap: var(--sp-1); }
+    .city-rail-controls { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+    #develop-officer-rail { min-height: 44px; font-size: 16px; }
     .city-rail-actions {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -866,7 +971,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 /* Short sideways phones, such as 750×340: keep Develop above the nav. */
 @media (max-width: 1000px) and (orientation: landscape) and (max-height: 400px),
        (pointer: coarse) and (max-width: 1500px) and (orientation: landscape) and (max-height: 400px) {
-  .top-bar { padding: 2px 8px; }
+  .top-bar { padding: 1px 8px; }
   .chronicle-latest {
     display: block;
     -webkit-line-clamp: unset;
@@ -877,7 +982,8 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     padding-top: 4px;
     padding-bottom: 4px;
   }
-  .city-quick { padding: 4px 6px; gap: 2px; }
+  .city-quick { padding: 2px 6px; gap: 2px 4px; }
+  .top-bar .status, .city-quick-text, #city-quick-stats, #develop-quick-note { line-height: 1.3; }
   .city-details-open { min-height: 44px; }
   #develop-agri-quick, #develop-commerce-quick, #end-turn-quick { min-height: 44px; }
   .game-nav { padding: 2px 4px; gap: 2px 4px; }

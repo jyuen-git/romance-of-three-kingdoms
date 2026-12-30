@@ -13,8 +13,9 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - Interactive relief map with pan and zoom, territory borders, roads and bannered city markers
 - City details drawer with Domestic, Military, Personnel and Diplomacy tabs, officer cards and a collapsible Chronicle
 - English and Traditional Chinese (`en`, `zh-Hant`)
-- Develop: costs 100 gold, adds 3 agriculture (up to 100), once per city each month; it does not advance the turn
-- End Turn: advances one month, pays 5 gold per Commerce, takes 10 gold per 1,000 soldiers, and grows player-city population by 0.5%
+- Two Develop actions: Develop Agriculture and Develop Commerce. Each costs 100 gold, once per city each month, and does not advance the turn. Pick an officer in that city, or No officer. Intelligence 80 or more adds 4, 50 to 79 adds 3, and below 50 or No officer adds 2. Values still stop at 100. Each officer can act once per month
+- Food: a new game starts with `gameState.food` 6,000. On End Turn, owned cities add 200 food per Agriculture and each soldier eats 1 food
+- End Turn: advances one month, pays 5 gold per Commerce, takes 10 gold per 1,000 soldiers, grows player-city population by 0.5%, and updates food
 
 Only Liu Bei is playable for now. Military and Diplomacy are placeholders. The game autosaves in this browser, and Continue restores that save.
 

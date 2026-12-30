@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Romance of the Three Kingdoms - Prototype</title>
-  <meta name="app-version" content="29212dd935">
+  <meta name="app-version" content="9b05f9aa4d">
   <script>
     // Reload once when this page came from a stale browser cache.
     // tools/version.js writes the app-version above and version.json.
@@ -47,7 +47,7 @@
     })();
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=b1c296e5f6">
+  <link rel="stylesheet" href="styles.css?v=0efa2fda67">
 </head>
 <body>
   <main id="title-screen" class="screen title-screen" hidden>
@@ -109,6 +109,10 @@
 
           <div id="panel-domestic" class="tab-panel" role="tabpanel" aria-labelledby="tab-domestic">
             <div id="domestic-food" class="domestic-food num"></div>
+            <div id="develop-officer-wrap" class="officer-picker">
+              <label for="develop-officer" data-i18n="action.officer"></label>
+              <select id="develop-officer" class="num"></select>
+            </div>
             <div class="develop-actions">
               <div class="develop-option">
                 <button type="button" id="develop-agri" class="primary" data-i18n="action.developAgri" aria-describedby="develop-agri-note"></button>
@@ -139,26 +143,30 @@
     <button type="button" id="chronicle-latest" class="chronicle-latest" aria-live="polite"></button>
 
     <div id="city-quick" class="city-quick">
-      <div class="city-quick-main">
-        <div class="city-quick-text">
-          <strong id="city-quick-name"></strong>
-          <span id="city-quick-holder" class="muted"></span>
-        </div>
-        <button type="button" id="city-details-open" class="city-details-open" data-i18n="city.details"></button>
-        <p id="city-quick-stats" class="muted num"></p>
+      <div class="city-quick-text">
+        <strong id="city-quick-name"></strong>
+        <span id="city-quick-holder" class="muted"></span>
       </div>
-      <div class="city-quick-controls">
-        <div class="city-quick-actions">
-          <button type="button" id="develop-agri-quick" class="primary" data-i18n="action.developAgri" aria-describedby="develop-quick-note"></button>
-          <button type="button" id="develop-commerce-quick" class="primary" data-i18n="action.developCommerce" aria-describedby="develop-quick-note"></button>
-          <button type="button" id="end-turn-quick" class="dark" data-i18n="action.endTurn"></button>
-        </div>
-        <p id="develop-quick-note" class="muted develop-quick-note"></p>
+      <button type="button" id="city-details-open" class="city-details-open" data-i18n="city.details"></button>
+      <p id="city-quick-stats" class="muted num"></p>
+      <div id="develop-officer-quick-wrap" class="officer-picker officer-picker-quick">
+        <label for="develop-officer-quick" data-i18n="action.officer"></label>
+        <select id="develop-officer-quick" class="num"></select>
       </div>
+      <div class="city-quick-actions">
+        <button type="button" id="develop-agri-quick" class="primary" data-i18n="action.developAgri" aria-describedby="develop-quick-note"></button>
+        <button type="button" id="develop-commerce-quick" class="primary" data-i18n="action.developCommerce" aria-describedby="develop-quick-note"></button>
+        <button type="button" id="end-turn-quick" class="dark" data-i18n="action.endTurn"></button>
+      </div>
+      <p id="develop-quick-note" class="muted develop-quick-note"></p>
     </div>
 
     <div id="city-rail" class="city-rail">
       <div id="city-rail-controls" class="city-rail-controls">
+        <div id="develop-officer-rail-wrap" class="officer-picker">
+          <label for="develop-officer-rail" data-i18n="action.officer"></label>
+          <select id="develop-officer-rail" class="num"></select>
+        </div>
         <div id="city-rail-actions" class="city-rail-actions">
           <button type="button" id="develop-agri-rail" class="primary" data-i18n="action.developAgri" aria-describedby="develop-rail-note"></button>
           <button type="button" id="develop-commerce-rail" class="primary" data-i18n="action.developCommerce" aria-describedby="develop-rail-note"></button>
@@ -209,12 +217,12 @@
     </div>
   </dialog>
 
-  <script src="locales/fallback.js?v=e43e81acaa"></script>
+  <script src="locales/fallback.js?v=1a23cef425"></script>
   <script src="i18n.js?v=6d98c54707"></script>
   <script src="map-data.js?v=829f38b931"></script>
   <script src="map-art.js?v=1acf735a06"></script>
   <script src="graphics.js?v=7454294933"></script>
   <script src="map.js?v=61cd29130f"></script>
-  <script src="game.js?v=e66eeb0ab7"></script>
+  <script src="game.js?v=2313d59c5c"></script>
 </body>
 </html>
