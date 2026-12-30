@@ -193,20 +193,20 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
 .develop-option { display: grid; gap: var(--sp-1); min-width: 0; }
 .develop-actions button { min-width: 0; width: 100%; padding: 6px var(--sp-2); }
 .develop-note { min-height: calc(var(--fs-min) * 1.62 * 2); }
-.officer-picker {
+.officer-picker, .amount-picker {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
 }
-.officer-picker label {
+.officer-picker label, .amount-picker label {
   flex: none;
   font-size: var(--fs-min);
   font-weight: 600;
   color: var(--ink-soft);
   white-space: nowrap;
 }
-.officer-picker select {
+.officer-picker select, .amount-picker select {
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -222,8 +222,34 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
   cursor: pointer;
   touch-action: manipulation;
 }
-.officer-picker select:hover:not(:disabled) { background: var(--parchment-deep); }
-.officer-picker select:disabled { opacity: 0.5; cursor: not-allowed; }
+.officer-picker select:hover:not(:disabled), .amount-picker select:hover:not(:disabled) { background: var(--parchment-deep); }
+.officer-picker select:disabled, .amount-picker select:disabled { opacity: 0.5; cursor: not-allowed; }
+#panel-military .recruit-row label { min-width: 4em; }
+.amount-stepper {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.amount-step-btn { min-width: 36px; min-height: 36px; padding: 0; }
+.recruit-action { display: grid; gap: var(--sp-1); }
+.recruit-note { min-height: calc(var(--fs-min) * 1.62 * 2); }
+.military-summary { display: none; }
+.end-turn-warning {
+  margin: 0;
+  padding: 4px var(--sp-2);
+  background: var(--panel);
+  border: 1px solid var(--vermilion);
+  border-left: 4px solid var(--vermilion);
+  border-radius: var(--radius-sm);
+  color: var(--vermilion);
+  font-size: var(--fs-min);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.city-quick .end-turn-warning { background: var(--parchment); }
+#end-turn-warning-quick { grid-area: warning; }
 #layer-sea, #layer-terrain, #layer-borders, #layer-rivers, #layer-roads, #layer-overlay { pointer-events: none; }
 .banner { filter: brightness(1.25) saturate(1.2); }
 #layer-borders { opacity: 0.6; }
@@ -414,20 +440,22 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
        (min-width: 1001px) and (max-height: 740px) and (pointer: none),
        (min-width: 1501px) and (max-height: 740px) {
   .game-screen { height: auto; min-height: calc(100dvh - 24px); }
-  .drawer { overflow: visible; }
+  .drawer { overflow: visible; padding: var(--sp-2) var(--sp-3); gap: var(--sp-1); }
   .drawer-body { flex: none; overflow: visible; }
-  .drawer-footer { position: static; margin-top: var(--sp-2); }
-  .city-details { padding: var(--sp-2); }
-  .city-head { margin: 0 0 var(--sp-1); }
-  .city-name { font-size: 20px; }
-  .stat-row { padding: 1px 0; }
+  .drawer-footer {
+    position: static;
+    margin: 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2));
+    padding: var(--sp-1) var(--sp-3);
+  }
+  .end-turn-warning { padding: 2px var(--sp-2); }
   .chronicle { position: sticky; bottom: 0; }
-  .log { height: auto; max-height: 120px; }
+  .log { height: auto; max-height: 56px; }
 }
 
 @media (pointer: coarse) {
   button, .lang-btn, .bar-btn, .tabs button, .icon-btn, .compact-btn, .city, .officer-row, select { min-height: 44px; }
   button.icon-btn { min-width: 44px; min-height: 44px; }
+  .amount-step-btn { min-width: 44px; min-height: 44px; }
 }
 
 /* One-screen layout: phones, tablets, and mouse windows 1000 px wide or less. */
@@ -452,9 +480,22 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .city-details-open, .game-nav button, .chronicle-latest, .sheet-close, select {
     min-height: 44px;
   }
-  .officer-picker select {
+  .officer-picker select, .amount-picker select {
     min-height: 44px;
     font-size: 16px;
+  }
+  .amount-step-btn { min-width: 44px; min-height: 44px; }
+  .military-summary {
+    display: flex;
+    align-items: center;
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--ink);
+    border-radius: var(--radius-sm);
+    font-size: max(14px, var(--fs-min));
+    font-weight: 600;
+    color: var(--ink);
   }
   button.icon-btn, .sheet-close { min-width: 44px; min-height: 44px; }
 
@@ -583,6 +624,15 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
+  }
+  .city-quick.has-end-turn-warning {
+    grid-template-areas:
+      "text details"
+      "stats stats"
+      "picker picker"
+      "warning warning"
+      "actions actions"
+      "note note";
   }
   .city-quick-text { grid-area: text; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
   .city-quick-text strong { font-family: var(--font-serif); font-size: 17px; }
@@ -803,6 +853,16 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
       min-height: 0;
       overflow: hidden;
     }
+    .city-quick.has-end-turn-warning {
+      grid-template-rows: auto auto auto auto auto auto;
+      grid-template-areas:
+        "text text"
+        "stats stats"
+        "details picker"
+        "warning warning"
+        "actions actions"
+        "note note";
+    }
     #develop-officer-quick-wrap label {
       position: absolute;
       width: 1px;
@@ -883,6 +943,13 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
       align-items: center;
       gap: 4px 12px;
       padding: 10px 12px;
+    }
+    .city-quick.has-end-turn-warning {
+      grid-template-areas:
+        "text details picker"
+        "stats stats warning"
+        "stats stats actions"
+        "stats stats note";
     }
     #city-quick-stats { align-self: start; }
     #develop-officer-quick-wrap label {
@@ -998,6 +1065,29 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     padding-top: 4px;
     padding-bottom: 4px;
   }
+}
+
+/* Short sideways phones with an End Turn warning: reuse the 1-line note slot. */
+@media (max-width: 1000px) and (orientation: landscape) and (max-height: 365px),
+       (pointer: coarse) and (max-width: 1500px) and (orientation: landscape) and (max-height: 365px) {
+  .city-quick.has-end-turn-warning {
+    grid-template-rows: auto auto auto auto auto;
+    grid-template-areas:
+      "text text"
+      "stats stats"
+      "details picker"
+      "actions actions"
+      "note note";
+  }
+  .city-quick.has-end-turn-warning #end-turn-warning-quick {
+    grid-area: note;
+    padding: 1px 6px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .city-quick.has-end-turn-warning #develop-quick-note { display: none; }
 }
 
 /* Very small windows, or enlarged text: allow the page to scroll instead of clipping. */
