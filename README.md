@@ -9,7 +9,8 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - 8 warlords (Cao Cao, Liu Bei, Sun Quan, Yuan Shao, Liu Biao, Liu Zhang, Zhang Lu, Ma Teng)
 - 71 officers, including 5 free officers; some later officers appear in a set year. Each officer has Leadership, Force, Defense, Intelligence, Charm and Loyalty. Starting loyalty depends on the king's Charm. In Personnel, the player can give gifts to, promote and demote their own officers
 - 20 cities with ownership, values and positions based on the situation around 201. Each city is Small, Medium or Large and can grow on End Turn when Agriculture + Commerce is high enough. Each city's troops are split into Spearmen, Cavalry and Archers, shown on an Army row in city details. Each road is open, river or mountain, and city details mark river and mountain roads
-- The whole map has one weather each month: Clear, Rain, Snow or Strong wind, shown beside the date. Weather and road types have no battle effect yet
+- The whole map has one weather each month: Clear, Rain, Snow or Strong wind, shown beside the date. Weather and road types affect battles
+- March on the Military tab: move soldiers and officers along a road to one of your neighboring cities, or attack a neighboring rival or unclaimed city. Attacks show a forecast, then a round-by-round battle. The Chronicle records the result as a battle
 - Ink-on-parchment interface with a Title/Setup screen and a game HUD
 - Interactive relief map with pan and zoom, territory borders, roads and bannered city markers
 - City details drawer with Domestic, Military, Personnel and Diplomacy tabs, officer cards, a collapsible Chronicle and a dated History view
@@ -42,7 +43,7 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `data/loyalty-fallback.js` — generated copy of those loyalty settings for opening `index.html` as a file
 - `data/troop-types.json` — extra recruit gold per 100 soldiers and each city's starting Spearmen / Cavalry / Archers shares
 - `data/troop-types-fallback.js` — generated copy of those troop types for opening `index.html` as a file
-- `data/battle.json` — river and mountain road lists, and seasonal rain / snow / wind odds
+- `data/battle.json` — river and mountain road lists, seasonal rain / snow / wind odds, and march and battle numbers
 - `data/battle-fallback.js` — generated copy of those battle settings for opening `index.html` as a file
 - `map-data.js` — city positions, coastline, rivers and terrain
 - `map-art.js` — generates the relief terrain and territory borders
@@ -122,12 +123,14 @@ node tools/troop-types.js
 
 so the fallback copy stays in sync.
 
-## Editing roads and weather
+## Editing roads, weather and battles
 Edit `data/battle.json`. `roads.river` and `roads.mountain` list two-way road pairs as `[cityId, cityId]`. Pair order does not matter. Any other existing road is open. `weather` holds `winter` (months 12, 1, 2), `spring` (3–5), `summer` (6–8) and `autumn` (9–11). Each season lists `rain`, `snow` and `wind` as whole numbers from 0 to 100 that add up to at most 100. The rest is clear. A missing `rain`, `snow` or `wind` counts as 0.
 
-On the live site, changing only that file is enough. Save the file and refresh. The game fetches `data/battle.json` with no cache, so no tool needs to run. Road changes apply at once for New Game and Continue. Weather odds apply on the next weather roll: immediately on New Game, and from the next End Turn on Continue. The current saved month keeps its saved weather.
+March and battle numbers live in the same file: `march` (`step`, `minStay`, `maxOfficers`), `generals`, `troops`, `weatherEffects`, `roadDefense`, `rounds`, `forecast` and `rivals.foodPerSoldier`.
 
-If a listed road does not exist or is listed more than once, the game uses the fallback copy for all roads and names the road in the browser console. If a season's odds are missing or not allowed, the game uses the fallback copy for that season and names the season in the browser console. If the whole file cannot be read, the title screen says so and the game uses the built-in battle settings.
+On the live site, changing only that file is enough. Save the file and refresh. The game fetches `data/battle.json` with no cache, so no tool needs to run. Road changes apply at once for New Game and Continue. Weather odds apply on the next weather roll: immediately on New Game, and from the next End Turn on Continue. The current saved month keeps its saved weather. Changed march and battle numbers apply to the next forecast or battle.
+
+If a listed road does not exist or is listed more than once, the game uses the fallback copy for all roads and names the road in the browser console. If a season's odds are missing or not allowed, the game uses the fallback copy for that season and names the season in the browser console. If a march or battle number is missing or not allowed, the game uses the fallback copy for that number and names it in the browser console. If the whole file cannot be read, the title screen says so and the game uses the built-in battle settings.
 
 `data/battle-fallback.js` is only for opening `index.html` as a file and for that recovery. After you change the JSON in this repository, run:
 

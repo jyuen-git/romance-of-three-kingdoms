@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Romance of the Three Kingdoms - Prototype</title>
-  <meta name="app-version" content="2e9adba259">
+  <meta name="app-version" content="65fbbf1071">
   <script>
     // Reload once when this page came from a stale browser cache.
     // tools/version.js writes the app-version above and version.json.
@@ -47,7 +47,7 @@
     })();
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=10623bfe7d">
+  <link rel="stylesheet" href="styles.css?v=db0bcbe824">
 </head>
 <body>
   <main id="title-screen" class="screen title-screen" hidden>
@@ -153,25 +153,100 @@
           </div>
           <div id="panel-military" class="tab-panel" role="tabpanel" aria-labelledby="tab-military" hidden>
             <div id="military-summary" class="military-summary num"></div>
-            <div id="recruit-officer-wrap" class="officer-picker recruit-row">
-              <label for="recruit-officer" data-i18n="action.officer"></label>
-              <select id="recruit-officer" class="num"></select>
+            <div class="military-modes" role="tablist" data-i18n-label="tab.military">
+              <button type="button" class="military-mode-btn" data-military-mode="recruit" role="tab" aria-selected="true" data-i18n="military.modeRecruit"></button>
+              <button type="button" class="military-mode-btn" data-military-mode="march" role="tab" aria-selected="false" data-i18n="military.modeMarch"></button>
             </div>
-            <div id="recruit-type-wrap" class="type-picker recruit-row">
-              <label for="recruit-type" data-i18n="action.recruitType"></label>
-              <select id="recruit-type" class="num"></select>
-            </div>
-            <div id="recruit-amount-wrap" class="amount-picker recruit-row">
-              <label for="recruit-amount" data-i18n="action.recruitAmount"></label>
-              <div class="amount-stepper">
-                <button type="button" id="recruit-minus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitDecrease">−</button>
-                <select id="recruit-amount" class="num"></select>
-                <button type="button" id="recruit-plus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitIncrease">+</button>
+            <div id="recruit-section">
+              <div id="recruit-officer-wrap" class="officer-picker recruit-row">
+                <label for="recruit-officer" data-i18n="action.officer"></label>
+                <select id="recruit-officer" class="num"></select>
+              </div>
+              <div id="recruit-type-wrap" class="type-picker recruit-row">
+                <label for="recruit-type" data-i18n="action.recruitType"></label>
+                <select id="recruit-type" class="num"></select>
+              </div>
+              <div id="recruit-amount-wrap" class="amount-picker recruit-row">
+                <label for="recruit-amount" data-i18n="action.recruitAmount"></label>
+                <div class="amount-stepper">
+                  <button type="button" id="recruit-minus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitDecrease">−</button>
+                  <select id="recruit-amount" class="num"></select>
+                  <button type="button" id="recruit-plus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitIncrease">+</button>
+                </div>
+              </div>
+              <div class="recruit-action">
+                <button type="button" id="recruit-btn" class="primary wide" data-i18n="action.recruit" aria-describedby="recruit-note"></button>
+                <p id="recruit-note" class="muted recruit-note num"></p>
               </div>
             </div>
-            <div class="recruit-action">
-              <button type="button" id="recruit-btn" class="primary wide" data-i18n="action.recruit" aria-describedby="recruit-note"></button>
-              <p id="recruit-note" class="muted recruit-note num"></p>
+            <div id="march-section" hidden>
+              <p id="march-view-only" class="muted" data-i18n="march.viewOnly" hidden></p>
+              <div id="march-controls">
+                <div class="officer-picker march-row">
+                  <label for="march-target" data-i18n="march.destination"></label>
+                  <select id="march-target" class="num"></select>
+                </div>
+                <div class="march-soldiers">
+                  <div class="march-soldiers-head">
+                    <span class="march-soldiers-label" data-i18n="march.soldiers"></span>
+                    <button type="button" id="march-max" class="march-quick-btn" data-i18n="march.max"></button>
+                    <button type="button" id="march-clear" class="march-quick-btn" data-i18n="march.clear"></button>
+                  </div>
+                  <div class="amount-picker march-row">
+                    <label for="march-spearmen" data-i18n="troop.spearmen"></label>
+                    <div class="amount-stepper">
+                      <button type="button" id="march-spearmen-minus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitDecrease">−</button>
+                      <select id="march-spearmen" class="num"></select>
+                      <button type="button" id="march-spearmen-plus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitIncrease">+</button>
+                    </div>
+                  </div>
+                  <div class="amount-picker march-row">
+                    <label for="march-cavalry" data-i18n="troop.cavalry"></label>
+                    <div class="amount-stepper">
+                      <button type="button" id="march-cavalry-minus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitDecrease">−</button>
+                      <select id="march-cavalry" class="num"></select>
+                      <button type="button" id="march-cavalry-plus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitIncrease">+</button>
+                    </div>
+                  </div>
+                  <div class="amount-picker march-row">
+                    <label for="march-archers" data-i18n="troop.archers"></label>
+                    <div class="amount-stepper">
+                      <button type="button" id="march-archers-minus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitDecrease">−</button>
+                      <select id="march-archers" class="num"></select>
+                      <button type="button" id="march-archers-plus" class="icon-btn amount-step-btn" data-i18n-label="action.recruitIncrease">+</button>
+                    </div>
+                  </div>
+                  <p id="march-summary" class="muted march-summary num"></p>
+                  <p id="march-locked" class="muted march-locked num" hidden></p>
+                </div>
+                <div class="officer-picker march-row">
+                  <label for="march-officer-1" id="march-officer-1-label"></label>
+                  <select id="march-officer-1" class="num"></select>
+                </div>
+                <div class="officer-picker march-row">
+                  <label for="march-officer-2" data-i18n="march.officer2"></label>
+                  <select id="march-officer-2" class="num"></select>
+                </div>
+                <div class="officer-picker march-row">
+                  <label for="march-officer-3" data-i18n="march.officer3"></label>
+                  <select id="march-officer-3" class="num"></select>
+                </div>
+                <div id="march-forecast" class="march-forecast" hidden>
+                  <h3 class="march-forecast-title" data-i18n="forecast.title"></h3>
+                  <div class="forecast-grid">
+                    <div><span data-i18n="forecast.attackStrength"></span><strong id="forecast-attack" class="num"></strong></div>
+                    <div><span data-i18n="forecast.defenseStrength"></span><strong id="forecast-defense" class="num"></strong></div>
+                    <div><span data-i18n="forecast.weather"></span><strong id="forecast-weather"></strong></div>
+                    <div><span data-i18n="forecast.road"></span><strong id="forecast-road"></strong></div>
+                    <div><span data-i18n="forecast.winChance"></span><strong id="forecast-win" class="num"></strong></div>
+                    <div><span data-i18n="forecast.avgLoss"></span><strong id="forecast-loss" class="num"></strong></div>
+                  </div>
+                </div>
+                <div class="recruit-action">
+                  <button type="button" id="march-btn" class="primary wide" aria-describedby="march-note"></button>
+                  <p id="march-note" class="muted recruit-note num"></p>
+                </div>
+              </div>
             </div>
           </div>
           <div id="panel-personnel" class="tab-panel" role="tabpanel" aria-labelledby="tab-personnel" hidden>
@@ -271,6 +346,23 @@
     </div>
   </dialog>
 
+  <dialog id="battle-dialog" class="menu-dialog battle-dialog" aria-labelledby="battle-title">
+    <h2 id="battle-title"></h2>
+    <p id="battle-meta" class="muted battle-meta"></p>
+    <div class="battle-sides">
+      <div id="battle-attackers" class="battle-side"></div>
+      <div id="battle-defenders" class="battle-side"></div>
+    </div>
+    <ol id="battle-rounds" class="battle-rounds"></ol>
+    <div id="battle-outcome" class="battle-outcome" hidden></div>
+    <div class="battle-actions">
+      <button type="button" id="battle-fight-btn" class="primary" data-i18n="battle.fightOn"></button>
+      <button type="button" id="battle-retreat-btn" data-i18n="battle.retreat"></button>
+      <button type="button" id="battle-finish-btn" data-i18n="battle.finish"></button>
+      <button type="button" id="battle-close-btn" class="primary" data-i18n="sheet.close" hidden></button>
+    </div>
+  </dialog>
+
   <dialog id="menu-dialog" class="menu-dialog" aria-labelledby="menu-heading">
     <h2 id="menu-heading" data-i18n="menu.open"></h2>
     <button type="button" id="menu-resume" class="primary" data-i18n="menu.resume"></button>
@@ -287,7 +379,7 @@
     </div>
   </dialog>
 
-  <script src="locales/fallback.js?v=861ec6546a"></script>
+  <script src="locales/fallback.js?v=d7abbef5b7"></script>
   <script src="i18n.js?v=6d98c54707"></script>
   <script src="map-data.js?v=829f38b931"></script>
   <script src="map-art.js?v=1acf735a06"></script>
@@ -297,7 +389,7 @@
   <script src="data/city-sizes-fallback.js?v=fa8cd48f0a"></script>
   <script src="data/loyalty-fallback.js?v=1534a9f2ea"></script>
   <script src="data/troop-types-fallback.js?v=0bd4758d3c"></script>
-  <script src="data/battle-fallback.js?v=0110346769"></script>
-  <script src="game.js?v=17bb7406c5"></script>
+  <script src="data/battle-fallback.js?v=29525eb8ac"></script>
+  <script src="game.js?v=22757a8f60"></script>
 </body>
 </html>

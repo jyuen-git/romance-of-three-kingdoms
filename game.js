@@ -20,7 +20,7 @@ const FACTION_ORDER = ["liu", "cao", "sun", "yuan", "biao", "zhang", "lu", "ma"]
 const cities = [
   { id: "luoyang", owner: "cao", population: 45000, importance: 3, agriculture: 30, commerce: 40, gold: 1000, troops: 6000, periodName: true, neighbors: ["xuchang", "changan", "ye"] },
   { id: "changan", owner: "cao", population: 40000, importance: 3, agriculture: 35, commerce: 35, gold: 900, troops: 5000, neighbors: ["luoyang", "tianshui"] },
-  { id: "xuchang", owner: "cao", population: 75000, importance: 3, agriculture: 70, commerce: 60, gold: 2500, troops: 20000, periodName: true, neighbors: ["luoyang", "nanyang"] },
+  { id: "xuchang", owner: "cao", population: 75000, importance: 3, agriculture: 70, commerce: 60, gold: 2500, troops: 17000, periodName: true, neighbors: ["luoyang", "nanyang"] },
   { id: "ye", owner: "yuan", population: 90000, importance: 3, agriculture: 75, commerce: 55, gold: 2500, troops: 30000, neighbors: ["beiping", "xuchang"] },
   { id: "xiangyang", owner: "biao", population: 65000, importance: 3, agriculture: 60, commerce: 55, gold: 2000, troops: 15000, neighbors: ["xinye", "jiangling"] },
   { id: "chengdu", owner: "zhang", population: 85000, importance: 3, agriculture: 80, commerce: 55, gold: 2000, troops: 15000, neighbors: ["hanzhong", "jiangzhou"] },
@@ -33,7 +33,7 @@ const cities = [
   { id: "tianshui", owner: "ma", population: 25000, importance: 1, agriculture: 30, commerce: 25, gold: 600, troops: 6000, periodName: true, neighbors: ["changan", "hanzhong"] },
   { id: "hefei", owner: "cao", population: 20000, importance: 1, agriculture: 30, commerce: 25, gold: 500, troops: 3000, neighbors: ["jianye", "shouchun"] },
   { id: "changsha", owner: "biao", population: 50000, importance: 2, agriculture: 60, commerce: 35, gold: 1000, troops: 6000, neighbors: ["jiangling"] },
-  { id: "nanyang", owner: "cao", population: 40000, importance: 2, agriculture: 35, commerce: 35, gold: 700, troops: 4000, periodName: true, neighbors: ["xuchang", "xinye", "luoyang", "changan"] },
+  { id: "nanyang", owner: "cao", population: 40000, importance: 2, agriculture: 35, commerce: 35, gold: 700, troops: 7000, periodName: true, neighbors: ["xuchang", "xinye", "luoyang", "changan"] },
   { id: "shouchun", owner: "cao", population: 30000, importance: 2, agriculture: 30, commerce: 30, gold: 600, troops: 3000, neighbors: ["hefei", "xuchang", "xiapi"] },
   { id: "wuwei", owner: null, population: 15000, importance: 1, agriculture: 25, commerce: 30, gold: 500, troops: 2000, neighbors: ["tianshui"] },
   { id: "jianning", owner: null, population: 20000, importance: 1, agriculture: 30, commerce: 20, gold: 400, troops: 2500, periodName: true, neighbors: ["chengdu", "jiangzhou"] },
@@ -47,7 +47,7 @@ const officers = [
   { id: "cc", faction: "cao", location: "xuchang" },
   { id: "xhd", faction: "cao", location: "luoyang" },
   { id: "xhy", faction: "cao", location: "xuchang" },
-  { id: "cr", faction: "cao", location: "xuchang" },
+  { id: "cr", faction: "cao", location: "nanyang" },
   { id: "zl", faction: "cao", location: "xuchang" },
   { id: "xc", faction: "cao", location: "xuchang" },
   { id: "gj", faction: "cao", location: "xuchang" },
@@ -140,7 +140,7 @@ let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
 const START_MONTH = 7;
 const START_FOOD = 6000;
-let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [], seed: 1, weather: "clear" };
+let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [], seed: 1, weather: "clear", rivals: {}, marchedTroops: {}, activeBattle: null };
 let chronicle = []; // newest first: { key, vars, year?, month?, faction?, kind? }
 let gameInProgress = false; // true after New Game or Continue, while this page stays open
 
@@ -163,6 +163,11 @@ const ui = {
   selectedRecruitOfficerId: null,
   selectedRecruitType: "spearmen",
   recruitAmount: null,
+  militaryMode: "recruit",
+  marchTarget: null,
+  marchTroops: null,
+  marchOfficers: [null, "", ""],
+  battleResult: null,
   sheet: null,
   saveStatus: null,
   historyOpen: false,
@@ -313,12 +318,47 @@ const DEFAULT_BATTLE = {
     spring: { rain: 30, snow: 0, wind: 20 },
     summer: { rain: 40, snow: 0, wind: 10 },
     autumn: { rain: 15, snow: 0, wind: 25 }
-  }
+  },
+  march: { step: 100, minStay: 1000, maxOfficers: 3 },
+  generals: {
+    leadershipWeight: 35,
+    combatWeight: 30,
+    intelligenceWeight: 20,
+    charmWeight: 15,
+    divisor: 50,
+    noOfficerScore: 40
+  },
+  troops: {
+    counterBonus: 1.25,
+    cavalryAttackOpen: 1.15,
+    cavalryAttackMountain: 0.85,
+    cavalryDefend: 0.9,
+    archersDefend: 1.15
+  },
+  weatherEffects: {
+    rainArchers: 0.8,
+    rainCavalry: 0.9,
+    snowAttacker: 0.85,
+    windIntBonus: 1.1
+  },
+  roadDefense: { open: 1, river: 1.15, mountain: 1.25 },
+  rounds: { lossRate: 0.2, luckMin: 50, luckRange: 101, retreatRatio: 0.6 },
+  forecast: { runs: 1000, seed: 1 },
+  rivals: { foodPerSoldier: 1 }
 };
 let battleConfig = {
   roadTypes: {},
-  weather: JSON.parse(JSON.stringify(DEFAULT_BATTLE.weather))
+  weather: JSON.parse(JSON.stringify(DEFAULT_BATTLE.weather)),
+  march: { ...DEFAULT_BATTLE.march },
+  generals: { ...DEFAULT_BATTLE.generals },
+  troops: { ...DEFAULT_BATTLE.troops },
+  weatherEffects: { ...DEFAULT_BATTLE.weatherEffects },
+  roadDefense: { ...DEFAULT_BATTLE.roadDefense },
+  rounds: { ...DEFAULT_BATTLE.rounds },
+  forecast: { ...DEFAULT_BATTLE.forecast },
+  rivals: { ...DEFAULT_BATTLE.rivals }
 };
+const FACTION_START_CAPITALS = Object.fromEntries(FACTION_ORDER.map(id => [id, factions[id].capital]));
 
 const SEED_MIN = 1;
 const SEED_MAX = 2147483646;
@@ -950,6 +990,776 @@ function recruit(cityId, amount, officerId, troopType) {
   };
 }
 
+function emptyUnits() {
+  return { spearmen: 0, cavalry: 0, archers: 0 };
+}
+
+function copyUnits(units) {
+  return {
+    spearmen: units && Number.isInteger(units.spearmen) ? units.spearmen : 0,
+    cavalry: units && Number.isInteger(units.cavalry) ? units.cavalry : 0,
+    archers: units && Number.isInteger(units.archers) ? units.archers : 0
+  };
+}
+
+function unitsTotal(units) {
+  const u = copyUnits(units);
+  return u.spearmen + u.cavalry + u.archers;
+}
+
+function setCityUnits(city, units) {
+  city.units = copyUnits(units);
+  city.troops = unitsTotal(city.units);
+}
+
+function addCityUnits(city, units) {
+  ensureCityUnits(city);
+  for (const type of TROOP_TYPES) city.units[type] += units[type] || 0;
+  city.troops = unitsTotal(city.units);
+}
+
+function marchedAt(cityId) {
+  const entry = gameState.marchedTroops && gameState.marchedTroops[cityId];
+  return copyUnits(entry);
+}
+
+function addMarchedTroops(cityId, units) {
+  if (!gameState.marchedTroops) gameState.marchedTroops = {};
+  const current = marchedAt(cityId);
+  gameState.marchedTroops[cityId] = {
+    spearmen: current.spearmen + (units.spearmen || 0),
+    cavalry: current.cavalry + (units.cavalry || 0),
+    archers: current.archers + (units.archers || 0)
+  };
+}
+
+function lockedTroops(city, type) {
+  ensureCityUnits(city);
+  return Math.min(city.units[type], marchedAt(city.id)[type] || 0);
+}
+
+function readyTroops(city, type) {
+  ensureCityUnits(city);
+  return Math.max(0, city.units[type] - lockedTroops(city, type));
+}
+
+function lockedTroopTotal(city) {
+  return TROOP_TYPES.reduce((sum, type) => sum + lockedTroops(city, type), 0);
+}
+
+function marchStep() {
+  return battleConfig.march.step;
+}
+
+function marchMinStay() {
+  return battleConfig.march.minStay;
+}
+
+function maxSendableTotal(city) {
+  const step = marchStep();
+  const readySum = TROOP_TYPES.reduce((sum, type) => sum + Math.floor(readyTroops(city, type) / step) * step, 0);
+  const garrisonCap = Math.floor(Math.max(0, city.troops - marchMinStay()) / step) * step;
+  return Math.min(readySum, garrisonCap);
+}
+
+function maxSendableType(city, type, otherSum) {
+  const step = marchStep();
+  const individual = Math.floor(readyTroops(city, type) / step) * step;
+  const garrison = Math.floor(Math.max(0, city.troops - marchMinStay() - otherSum) / step) * step;
+  return Math.min(individual, garrison);
+}
+
+function fillMaxMarchTroops(city) {
+  const sent = emptyUnits();
+  let remaining = maxSendableTotal(city);
+  const step = marchStep();
+  for (const type of TROOP_TYPES) {
+    const cap = Math.min(Math.floor(readyTroops(city, type) / step) * step, remaining);
+    sent[type] = cap;
+    remaining -= cap;
+  }
+  return sent;
+}
+
+function availableMarchOfficers(cityId) {
+  return officers.filter(o =>
+    o.faction === playerFaction &&
+    o.location === cityId &&
+    (!o.appears || o.appears <= gameState.year) &&
+    !officerActedThisMonth(o.id)
+  );
+}
+
+function marchOfficerScore(officer) {
+  return battleConfig.generals.leadershipWeight * officer.leadership + battleConfig.generals.charmWeight * officer.charm;
+}
+
+function sortedMarchOfficers(cityId) {
+  return availableMarchOfficers(cityId)
+    .map((officer, index) => ({ officer, index }))
+    .sort((a, b) =>
+      marchOfficerScore(b.officer) - marchOfficerScore(a.officer) ||
+      b.officer.leadership - a.officer.leadership ||
+      b.officer.force - a.officer.force ||
+      a.index - b.index
+    )
+    .map(entry => entry.officer);
+}
+
+function resolvedMarchTarget(city) {
+  const dests = roadsOf(city.id);
+  if (ui.marchTarget && dests.includes(ui.marchTarget)) return ui.marchTarget;
+  return dests[0] || null;
+}
+
+function destinationOwned(cityId) {
+  const dest = getCity(cityId);
+  return Boolean(dest && dest.owner === playerFaction);
+}
+
+function defaultMarchTroops(city, targetId) {
+  if (!targetId || destinationOwned(targetId)) return emptyUnits();
+  return fillMaxMarchTroops(city);
+}
+
+function resolvedMarchTroops(city, targetId) {
+  const defaults = defaultMarchTroops(city, targetId);
+  const source = ui.marchTroops ? copyUnits(ui.marchTroops) : defaults;
+  const sent = emptyUnits();
+  for (const type of TROOP_TYPES) {
+    const others = TROOP_TYPES.filter(item => item !== type).reduce((sum, item) => sum + (sent[item] || 0), 0);
+    const max = maxSendableType(city, type, others);
+    const stepped = Math.floor(Math.max(0, source[type] || 0) / marchStep()) * marchStep();
+    sent[type] = Math.min(max, stepped);
+  }
+  // Recompute sequentially so later types see earlier clamped values.
+  const ordered = emptyUnits();
+  for (const type of TROOP_TYPES) {
+    const others = unitsTotal(ordered);
+    ordered[type] = Math.min(maxSendableType(city, type, others), Math.floor(Math.max(0, source[type] || 0) / marchStep()) * marchStep());
+  }
+  return ordered;
+}
+
+function resolvedMarchOfficers(city, attacking) {
+  const available = sortedMarchOfficers(city.id);
+  const availableIds = new Set(available.map(o => o.id));
+  const picks = [ui.marchOfficers[0], ui.marchOfficers[1], ui.marchOfficers[2]];
+  if (picks[0] === null) picks[0] = attacking && available[0] ? available[0].id : "";
+  if (!picks[0]) {
+    picks[1] = "";
+    picks[2] = "";
+  }
+  if (!picks[1]) picks[2] = "";
+  const used = new Set();
+  return picks.map(id => {
+    if (!id || !availableIds.has(id) || used.has(id)) return "";
+    used.add(id);
+    return id;
+  });
+}
+
+function selectedMarchOfficerIds(city, attacking) {
+  return resolvedMarchOfficers(city, attacking).filter(Boolean);
+}
+
+function citySizeInfo(city) {
+  return citySizeConfig[city.size] || DEFAULT_CITY_SIZES[city.size] || DEFAULT_CITY_SIZES.small;
+}
+
+function buildRivalStores(cityList, playerFactionId) {
+  const stores = {};
+  for (const fid of FACTION_ORDER) {
+    if (fid === playerFactionId) continue;
+    stores[fid] = { gold: 0, food: 0 };
+  }
+  const foodPer = battleConfig.rivals.foodPerSoldier;
+  for (const city of cityList) {
+    if (!city.owner || city.owner === playerFactionId || !stores[city.owner]) continue;
+    stores[city.owner].gold += city.gold || 0;
+    stores[city.owner].food += (city.troops || 0) * foodPer;
+  }
+  for (const fid of Object.keys(stores)) {
+    stores[fid].gold = Math.max(0, Math.round(stores[fid].gold));
+    stores[fid].food = Math.max(0, Math.round(stores[fid].food));
+  }
+  return stores;
+}
+
+function restoreRivalStores(saved, cityList, playerFactionId) {
+  const built = buildRivalStores(cityList, playerFactionId);
+  if (!isPlainObject(saved)) return built;
+  for (const fid of Object.keys(built)) {
+    const entry = saved[fid];
+    if (isPlainObject(entry) && isWholeNumber(entry.gold, 0) && isWholeNumber(entry.food, 0)) {
+      built[fid] = { gold: entry.gold, food: entry.food };
+    }
+  }
+  return built;
+}
+
+function restoreMarchedTroops(saved) {
+  const restored = {};
+  if (!isPlainObject(saved)) return restored;
+  for (const [cityId, entry] of Object.entries(saved)) {
+    if (!CITY_IDS.includes(cityId) || !isPlainObject(entry)) continue;
+    if (!isWholeNumber(entry.spearmen, 0) || !isWholeNumber(entry.cavalry, 0) || !isWholeNumber(entry.archers, 0)) continue;
+    restored[cityId] = copyUnits(entry);
+  }
+  return restored;
+}
+
+function restoreActiveBattle(saved) {
+  if (!isPlainObject(saved)) return null;
+  if (!CITY_IDS.includes(saved.fromCityId) || !CITY_IDS.includes(saved.toCityId)) return null;
+  if (!isFactionId(saved.attackerFaction)) return null;
+  if (saved.defenderFaction !== null && !isFactionId(saved.defenderFaction)) return null;
+  if (!Array.isArray(saved.attackerOfficerIds) || saved.attackerOfficerIds.length < 1 || saved.attackerOfficerIds.length > 3) return null;
+  if (!saved.attackerOfficerIds.every(id => OFFICER_IDS.includes(id))) return null;
+  if (!Array.isArray(saved.defenderOfficerIds) || !saved.defenderOfficerIds.every(id => OFFICER_IDS.includes(id))) return null;
+  if (saved.defenderCommanderId !== null && !OFFICER_IDS.includes(saved.defenderCommanderId)) return null;
+  if (!["open", "river", "mountain"].includes(saved.road) || !isWeatherId(saved.weather)) return null;
+  if (!isFiniteNumber(saved.attackerStrength) || saved.attackerStrength <= 0) return null;
+  if (!isFiniteNumber(saved.defenderStrength) || saved.defenderStrength <= 0) return null;
+  if (!isPlainObject(saved.initialAttackerUnits) || !isPlainObject(saved.initialDefenderUnits)) return null;
+  if (!isWholeNumber(saved.initialAttackerSoldiers, 1) || !isWholeNumber(saved.initialDefenderSoldiers, 0)) return null;
+  if (!isWholeNumber(saved.attackerSoldiers, 0) || !isWholeNumber(saved.defenderSoldiers, 0)) return null;
+  if (!isWholeNumber(saved.round, 1) || !Array.isArray(saved.rounds)) return null;
+  return JSON.parse(JSON.stringify(saved));
+}
+
+function factionCities(factionId) {
+  return cities.filter(city => city.owner === factionId);
+}
+
+function cityMostTroops(list) {
+  return list
+    .map((city, index) => ({ city, index: cities.indexOf(city) }))
+    .sort((a, b) => b.city.troops - a.city.troops || a.index - b.index)[0]?.city || null;
+}
+
+function syncFactionCapitals() {
+  for (const fid of FACTION_ORDER) {
+    const held = factionCities(fid);
+    if (!held.length) continue;
+    const capital = getCity(factions[fid].capital);
+    if (capital && capital.owner === fid) continue;
+    const ruler = officers.find(o => o.id === factions[fid].ruler);
+    if (ruler && held.some(city => city.id === ruler.location)) factions[fid].capital = ruler.location;
+    else factions[fid].capital = cityMostTroops(held).id;
+  }
+}
+
+function defenderOfficersIn(city) {
+  if (!city.owner) return [];
+  return officers.filter(o =>
+    o.faction === city.owner &&
+    o.location === city.id &&
+    (!o.appears || o.appears <= gameState.year)
+  );
+}
+
+function pickDefenderCommander(list) {
+  if (!list.length) return null;
+  let best = list[0];
+  let bestScore = marchOfficerScore(best);
+  for (const officer of list.slice(1)) {
+    const score = marchOfficerScore(officer);
+    if (score > bestScore || (score === bestScore && officer.leadership > best.leadership)) {
+      best = officer;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function generalsFactor(officerIds, isDefender) {
+  const g = battleConfig.generals;
+  const list = officerIds.map(id => officers.find(o => o.id === id)).filter(Boolean);
+  if (!list.length) return { generals: g.noOfficerScore / g.divisor, bestINT: 0, commander: null };
+  const commander = isDefender ? pickDefenderCommander(list) : list[0];
+  const bestCombat = Math.max(...list.map(o => (isDefender ? o.defense : o.force)));
+  const bestINT = Math.max(...list.map(o => o.intelligence));
+  const weightSum = g.leadershipWeight + g.combatWeight + g.intelligenceWeight + g.charmWeight;
+  const generals = (
+    g.leadershipWeight * commander.leadership +
+    g.combatWeight * bestCombat +
+    g.intelligenceWeight * bestINT +
+    g.charmWeight * commander.charm
+  ) / weightSum / g.divisor;
+  return { generals, bestINT, commander };
+}
+
+function troopCounter(a, b) {
+  if (a === "spearmen" && b === "cavalry") return battleConfig.troops.counterBonus;
+  if (a === "cavalry" && b === "archers") return battleConfig.troops.counterBonus;
+  if (a === "archers" && b === "spearmen") return battleConfig.troops.counterBonus;
+  return 1;
+}
+
+function troopTypeMod(type, isDefender, road, weather) {
+  let mod = 1;
+  if (!isDefender && type === "cavalry" && road === "open") mod *= battleConfig.troops.cavalryAttackOpen;
+  if (!isDefender && type === "cavalry" && road === "mountain") mod *= battleConfig.troops.cavalryAttackMountain;
+  if (isDefender && type === "cavalry") mod *= battleConfig.troops.cavalryDefend;
+  if (isDefender && type === "archers") mod *= battleConfig.troops.archersDefend;
+  if (weather === "rain" && type === "archers") mod *= battleConfig.weatherEffects.rainArchers;
+  if (weather === "rain" && type === "cavalry") mod *= battleConfig.weatherEffects.rainCavalry;
+  return mod;
+}
+
+function troopsFactor(ownUnits, enemyUnits, isDefender, road, weather) {
+  const ownTotal = unitsTotal(ownUnits);
+  const enemyTotal = unitsTotal(enemyUnits);
+  if (ownTotal === 0 || enemyTotal === 0) return 1;
+  let sum = 0;
+  for (const a of TROOP_TYPES) {
+    for (const b of TROOP_TYPES) {
+      sum += (ownUnits[a] / ownTotal) * (enemyUnits[b] / enemyTotal) * troopCounter(a, b) * troopTypeMod(a, isDefender, road, weather);
+    }
+  }
+  return sum;
+}
+
+function computeBattleStrengths({ attackerOfficerIds, defenderOfficerIds, attackerUnits, defenderUnits, road, weather, defenderCity }) {
+  const attacker = generalsFactor(attackerOfficerIds, false);
+  const defender = generalsFactor(defenderOfficerIds, true);
+  let attackerWeather = 1;
+  let defenderWeather = 1;
+  if (weather === "snow") attackerWeather *= battleConfig.weatherEffects.snowAttacker;
+  if (weather === "wind") {
+    if (attacker.bestINT > defender.bestINT) attackerWeather *= battleConfig.weatherEffects.windIntBonus;
+    else if (defender.bestINT > attacker.bestINT) defenderWeather *= battleConfig.weatherEffects.windIntBonus;
+  }
+  const attackerTroops = troopsFactor(attackerUnits, defenderUnits, false, road, weather);
+  const defenderTroops = troopsFactor(defenderUnits, attackerUnits, true, road, weather);
+  const walls = citySizeInfo(defenderCity).walls;
+  const place = walls * (battleConfig.roadDefense[road] || 1);
+  return {
+    attackerStrength: attacker.generals * attackerTroops * attackerWeather,
+    defenderStrength: defender.generals * defenderTroops * defenderWeather * place,
+    attackerBestINT: attacker.bestINT,
+    defenderBestINT: defender.bestINT,
+    defenderCommanderId: defender.commander ? defender.commander.id : null
+  };
+}
+
+function makeBattleRng(seed, persist) {
+  return {
+    seed: isValidSeed(seed) ? seed : randomSeed(),
+    persist: Boolean(persist),
+    step() {
+      this.seed = (this.seed * SEED_MULT) % SEED_MOD;
+      if (this.persist) gameState.seed = this.seed;
+      return this.seed;
+    },
+    luck() {
+      const value = this.step();
+      return (battleConfig.rounds.luckMin + (value % battleConfig.rounds.luckRange)) / 100;
+    }
+  };
+}
+
+function battleLoss(ownSoldiers, enemySoldiers, enemyStrength, ownStrength, luck) {
+  if (ownSoldiers <= 0) return 0;
+  if (ownStrength <= 0) return ownSoldiers;
+  return Math.min(ownSoldiers, Math.ceil(battleConfig.rounds.lossRate * enemySoldiers * (enemyStrength / ownStrength) * luck));
+}
+
+function defenderRetreatCity(toCity, loserFaction) {
+  if (!loserFaction) return null;
+  const options = roadsOf(toCity.id)
+    .map(id => getCity(id))
+    .filter(city => city && city.owner === loserFaction);
+  return cityMostTroops(options);
+}
+
+function fightBattleRound(battle, rng) {
+  const defenderLoss = battleLoss(battle.defenderSoldiers, battle.attackerSoldiers, battle.attackerStrength, battle.defenderStrength, rng.luck());
+  const attackerLoss = battleLoss(battle.attackerSoldiers, battle.defenderSoldiers, battle.defenderStrength, battle.attackerStrength, rng.luck());
+  battle.defenderSoldiers -= defenderLoss;
+  battle.attackerSoldiers -= attackerLoss;
+  battle.round += 1;
+  battle.rounds.push({
+    round: battle.round,
+    attackerLoss,
+    defenderLoss,
+    attackerLeft: battle.attackerSoldiers,
+    defenderLeft: battle.defenderSoldiers
+  });
+  if (battle.attackerSoldiers <= 0) {
+    battle.outcome = "loss";
+    return;
+  }
+  if (battle.defenderSoldiers <= 0) {
+    battle.outcome = "win";
+    return;
+  }
+  if (battle.defenderCanRetreat &&
+      (battle.defenderSoldiers * battle.defenderStrength) < battleConfig.rounds.retreatRatio * (battle.attackerSoldiers * battle.attackerStrength)) {
+    const retreatLoss = battleLoss(battle.defenderSoldiers, battle.attackerSoldiers, battle.attackerStrength, battle.defenderStrength, rng.luck());
+    battle.defenderSoldiers -= retreatLoss;
+    battle.outcome = "win";
+    battle.defenderRetreated = true;
+    battle.retreatLoss = retreatLoss;
+  }
+}
+
+function attackerBattleRetreat(battle, rng) {
+  const retreatLoss = battleLoss(battle.attackerSoldiers, battle.defenderSoldiers, battle.defenderStrength, battle.attackerStrength, rng.luck());
+  battle.attackerSoldiers -= retreatLoss;
+  battle.outcome = "retreat";
+  battle.retreatLoss = retreatLoss;
+}
+
+function finishBattle(battle, rng) {
+  while (!battle.outcome) {
+    if ((battle.attackerSoldiers * battle.attackerStrength) < battleConfig.rounds.retreatRatio * (battle.defenderSoldiers * battle.defenderStrength)) {
+      attackerBattleRetreat(battle, rng);
+      break;
+    }
+    fightBattleRound(battle, rng);
+  }
+}
+
+function forecastBattle(setup) {
+  if (setup.defenderSoldiers === 0) return { winPct: 100, avgWinLoss: 0, attackerStrength: setup.attackerStrength, defenderStrength: setup.defenderStrength };
+  const rng = makeBattleRng(battleConfig.forecast.seed, false);
+  let wins = 0;
+  let winLossSum = 0;
+  for (let i = 0; i < battleConfig.forecast.runs; i++) {
+    const sim = {
+      attackerSoldiers: setup.attackerSoldiers,
+      defenderSoldiers: setup.defenderSoldiers,
+      attackerStrength: setup.attackerStrength,
+      defenderStrength: setup.defenderStrength,
+      defenderCanRetreat: setup.defenderCanRetreat,
+      round: 0,
+      rounds: [],
+      outcome: null
+    };
+    finishBattle(sim, rng);
+    if (sim.outcome === "win") {
+      wins += 1;
+      winLossSum += setup.attackerSoldiers - sim.attackerSoldiers;
+    }
+  }
+  return {
+    winPct: Math.round((wins * 100) / battleConfig.forecast.runs),
+    avgWinLoss: wins > 0 ? Math.round(winLossSum / wins) : null,
+    attackerStrength: setup.attackerStrength,
+    defenderStrength: setup.defenderStrength
+  };
+}
+
+function splitSurvivors(survivors, originalUnits) {
+  const original = copyUnits(originalUnits);
+  const origTotal = unitsTotal(original);
+  if (survivors <= 0 || origTotal <= 0) return emptyUnits();
+  const result = emptyUnits();
+  for (const type of TROOP_TYPES) result[type] = Math.floor((survivors * original[type]) / origTotal);
+  let remainder = survivors - unitsTotal(result);
+  let largest = "spearmen";
+  if (original.cavalry > original[largest]) largest = "cavalry";
+  if (original.archers > original[largest]) largest = "archers";
+  result[largest] += remainder;
+  return result;
+}
+
+function nearestFreeCity(fromCity) {
+  const seen = new Set([fromCity.id]);
+  let frontier = [fromCity.id];
+  let distance = 0;
+  while (frontier.length) {
+    distance += 1;
+    const next = [];
+    const candidates = [];
+    for (const id of frontier) {
+      for (const neighbor of roadsOf(id)) {
+        if (seen.has(neighbor)) continue;
+        seen.add(neighbor);
+        next.push(neighbor);
+        const city = getCity(neighbor);
+        if (city && city.owner !== playerFaction) candidates.push(city);
+      }
+    }
+    if (candidates.length) return cityMostTroops(candidates);
+    frontier = next;
+  }
+  return fromCity;
+}
+
+function markOfficersActed(ids) {
+  for (const id of ids) {
+    if (!gameState.actedOfficers.includes(id)) gameState.actedOfficers.push(id);
+  }
+}
+
+function officerNamesJoined(ids) {
+  return ids.join(",");
+}
+
+function march(fromCityId, toCityId, sentUnits, officerIds) {
+  const fromCity = getCity(fromCityId);
+  const toCity = getCity(toCityId);
+  if (!fromCity || fromCity.owner !== playerFaction) return { ok: false, messageKey: "log.selectOwned", vars: {} };
+  if (!toCity || !roadsOf(fromCity.id).includes(toCity.id)) return { ok: false, messageKey: "log.marchInvalidTarget", vars: {} };
+  ensureCityUnits(fromCity);
+  ensureCityUnits(toCity);
+  const sent = copyUnits(sentUnits);
+  const step = marchStep();
+  for (const type of TROOP_TYPES) {
+    if (!isWholeNumber(sent[type], 0) || sent[type] % step !== 0) {
+      return { ok: false, messageKey: "log.marchInvalidTroops", vars: {} };
+    }
+  }
+  const totalSent = unitsTotal(sent);
+  const officersPicked = (officerIds || []).filter(Boolean);
+  if (new Set(officersPicked).size !== officersPicked.length) {
+    return { ok: false, messageKey: "log.marchInvalidOfficers", vars: {} };
+  }
+  if (officersPicked.length > battleConfig.march.maxOfficers) {
+    return { ok: false, messageKey: "log.marchInvalidOfficers", vars: {} };
+  }
+  for (const id of officersPicked) {
+    const officer = officers.find(o => o.id === id);
+    if (!officer || officer.faction !== playerFaction || officer.location !== fromCity.id || officerActedThisMonth(id) || (officer.appears && officer.appears > gameState.year)) {
+      return { ok: false, messageKey: "log.marchInvalidOfficers", vars: {} };
+    }
+  }
+  for (const type of TROOP_TYPES) {
+    if (sent[type] > readyTroops(fromCity, type)) return { ok: false, messageKey: "log.marchInvalidTroops", vars: {} };
+  }
+  if (totalSent > 0 && fromCity.troops - totalSent < marchMinStay()) {
+    return { ok: false, messageKey: "log.marchInvalidTroops", vars: {} };
+  }
+
+  const moving = toCity.owner === playerFaction;
+  if (moving) {
+    if (totalSent === 0 && officersPicked.length === 0) return { ok: false, messageKey: "log.marchInvalidTroops", vars: {} };
+    if (totalSent > 0 && totalSent < step) return { ok: false, messageKey: "log.marchInvalidTroops", vars: {} };
+    for (const type of TROOP_TYPES) {
+      fromCity.units[type] -= sent[type];
+      toCity.units[type] += sent[type];
+    }
+    fromCity.troops = unitsTotal(fromCity.units);
+    toCity.troops = unitsTotal(toCity.units);
+    if (totalSent > 0) addMarchedTroops(toCity.id, sent);
+    for (const id of officersPicked) officers.find(o => o.id === id).location = toCity.id;
+    markOfficersActed(officersPicked);
+    const vars = { from: fromCity.id, to: toCity.id, soldiers: totalSent, officers: officerNamesJoined(officersPicked) };
+    let messageKey = "log.movedSoldiers";
+    if (totalSent > 0 && officersPicked.length) messageKey = "log.movedBoth";
+    else if (officersPicked.length) messageKey = "log.movedOfficers";
+    return { ok: true, messageKey, vars, kind: "action" };
+  }
+
+  if (totalSent < step || officersPicked.length < 1) {
+    return { ok: false, messageKey: officersPicked.length < 1 ? "log.marchInvalidOfficers" : "log.marchInvalidTroops", vars: {} };
+  }
+
+  for (const type of TROOP_TYPES) fromCity.units[type] -= sent[type];
+  fromCity.troops = unitsTotal(fromCity.units);
+  markOfficersActed(officersPicked);
+
+  const defenderOfficerIds = defenderOfficersIn(toCity).map(o => o.id);
+  const road = roadType(fromCity.id, toCity.id) || "open";
+  const weather = isWeatherId(gameState.weather) ? gameState.weather : "clear";
+  const strengths = computeBattleStrengths({
+    attackerOfficerIds: officersPicked,
+    defenderOfficerIds,
+    attackerUnits: sent,
+    defenderUnits: copyUnits(toCity.units),
+    road,
+    weather,
+    defenderCity: toCity
+  });
+  const retreatCity = defenderRetreatCity(toCity, toCity.owner);
+  const battle = {
+    fromCityId: fromCity.id,
+    toCityId: toCity.id,
+    attackerFaction: playerFaction,
+    defenderFaction: toCity.owner,
+    attackerOfficerIds: officersPicked,
+    defenderOfficerIds,
+    defenderCommanderId: strengths.defenderCommanderId,
+    road,
+    weather,
+    attackerStrength: strengths.attackerStrength,
+    defenderStrength: strengths.defenderStrength,
+    initialAttackerUnits: copyUnits(sent),
+    initialDefenderUnits: copyUnits(toCity.units),
+    initialAttackerSoldiers: totalSent,
+    initialDefenderSoldiers: toCity.troops,
+    attackerSoldiers: totalSent,
+    defenderSoldiers: toCity.troops,
+    round: 0,
+    rounds: [],
+    defenderCanRetreat: Boolean(retreatCity),
+    outcome: null,
+    defenderRetreated: false,
+    retreatLoss: 0
+  };
+
+  if (toCity.troops === 0) {
+    battle.outcome = "win";
+    battle.round = 0;
+    const result = resolveBattle(battle);
+    return { ok: true, battle: true, result };
+  }
+
+  const rng = makeBattleRng(gameState.seed, true);
+  fightBattleRound(battle, rng);
+  if (battle.outcome) {
+    const result = resolveBattle(battle);
+    return { ok: true, battle: true, result };
+  }
+  gameState.activeBattle = battle;
+  return { ok: true, battle: true, ongoing: true };
+}
+
+function resolveBattle(battle) {
+  const fromCity = getCity(battle.fromCityId);
+  const toCity = getCity(battle.toCityId);
+  const attackerLosses = battle.initialAttackerSoldiers - battle.attackerSoldiers;
+  const defenderLosses = battle.initialDefenderSoldiers - battle.defenderSoldiers;
+  const result = {
+    outcome: battle.outcome,
+    fromCityId: battle.fromCityId,
+    toCityId: battle.toCityId,
+    attackerSoldiers: battle.attackerSoldiers,
+    defenderSoldiers: battle.defenderSoldiers,
+    attackerLosses,
+    defenderLosses,
+    retreatLoss: battle.retreatLoss || 0,
+    defenderRetreated: Boolean(battle.defenderRetreated),
+    retreatCityId: null,
+    freeCityId: null,
+    lootGold: 0,
+    lootFood: 0,
+    garrison: emptyUnits(),
+    returned: emptyUnits(),
+    officersRetreated: false,
+    officersFree: false,
+    rulerWithdrew: null,
+    undefended: battle.initialDefenderSoldiers === 0
+  };
+
+  if (battle.outcome === "win") {
+    const oldOwner = toCity.owner;
+    const retreatCity = battle.defenderRetreated ? defenderRetreatCity(toCity, oldOwner) : null;
+    if (battle.defenderRetreated && battle.defenderSoldiers > 0 && retreatCity) {
+      const arrived = splitSurvivors(battle.defenderSoldiers, battle.initialDefenderUnits);
+      addCityUnits(retreatCity, arrived);
+      result.retreatCityId = retreatCity.id;
+    } else if (battle.defenderRetreated && retreatCity) {
+      result.retreatCityId = retreatCity.id;
+    }
+    const garrison = splitSurvivors(battle.attackerSoldiers, battle.initialAttackerUnits);
+    toCity.owner = playerFaction;
+    setCityUnits(toCity, garrison);
+    gameState.marchedTroops[toCity.id] = copyUnits(garrison);
+    for (const id of battle.attackerOfficerIds) {
+      const officer = officers.find(o => o.id === id);
+      if (officer) officer.location = toCity.id;
+    }
+    result.garrison = garrison;
+    if (oldOwner) {
+      if (!gameState.rivals[oldOwner]) gameState.rivals[oldOwner] = { gold: 0, food: 0 };
+      const store = gameState.rivals[oldOwner];
+      const sizeInfo = citySizeInfo(toCity);
+      const lootGold = Math.min(sizeInfo.gold, Math.max(0, store.gold));
+      const lootFood = Math.min(sizeInfo.food, Math.max(0, store.food));
+      store.gold -= lootGold;
+      store.food -= lootFood;
+      gameState.gold += lootGold;
+      gameState.food += lootFood;
+      result.lootGold = lootGold;
+      result.lootFood = lootFood;
+      const loserOfficers = officers.filter(o => o.faction === oldOwner && o.location === toCity.id);
+      const neighbor = defenderRetreatCity(toCity, oldOwner);
+      if (neighbor) {
+        for (const officer of loserOfficers) officer.location = neighbor.id;
+        result.officersRetreated = loserOfficers.length > 0;
+        result.retreatCityId = neighbor.id;
+      } else {
+        const remaining = factionCities(oldOwner);
+        const rulerId = factions[oldOwner] && factions[oldOwner].ruler;
+        const ruler = loserOfficers.find(o => o.id === rulerId);
+        let rulerCity = null;
+        if (remaining.length && ruler) {
+          rulerCity = cityMostTroops(remaining);
+          ruler.location = rulerCity.id;
+          result.rulerWithdrew = { officer: ruler.id, city: rulerCity.id };
+        }
+        const freeOnes = loserOfficers.filter(o => !ruler || remaining.length === 0 || o.id !== ruler.id);
+        if (freeOnes.length) {
+          const freeDest = nearestFreeCity(toCity);
+          for (const officer of freeOnes) {
+            officer.faction = null;
+            officer.location = freeDest.id;
+            officer.rank = "officer";
+            officer.loyalty = 0;
+          }
+          result.officersFree = true;
+          result.freeCityId = freeDest.id;
+        }
+      }
+    }
+    syncFactionCapitals();
+    ui.selectedCityId = toCity.id;
+    const loot = result.lootGold > 0 || result.lootFood > 0;
+    addLog(loot ? "log.battleWinLoot" : "log.battleWinNoLoot", {
+      from: fromCity.id,
+      to: toCity.id,
+      left: battle.attackerSoldiers,
+      attackerLosses,
+      defenderLosses,
+      gold: result.lootGold,
+      food: result.lootFood
+    }, { faction: playerFaction, kind: "battle" });
+  } else {
+    setCityUnits(toCity, splitSurvivors(battle.defenderSoldiers, battle.initialDefenderUnits));
+    const returned = splitSurvivors(battle.attackerSoldiers, battle.initialAttackerUnits);
+    addCityUnits(fromCity, returned);
+    if (battle.attackerSoldiers > 0) addMarchedTroops(fromCity.id, returned);
+    result.returned = returned;
+    if (battle.outcome === "retreat") {
+      addLog("log.battleRetreat", {
+        from: fromCity.id,
+        to: toCity.id,
+        left: battle.attackerSoldiers,
+        attackerLosses,
+        defenderLosses
+      }, { faction: playerFaction, kind: "battle" });
+    } else {
+      addLog("log.battleLoss", {
+        from: fromCity.id,
+        to: toCity.id,
+        attackerLosses,
+        defenderLosses
+      }, { faction: playerFaction, kind: "battle" });
+    }
+  }
+
+  gameState.activeBattle = null;
+  ui.battleResult = { ...result, battle: JSON.parse(JSON.stringify(battle)) };
+  return result;
+}
+
+function continueActiveBattle(action) {
+  const battle = gameState.activeBattle;
+  if (!battle) return null;
+  const rng = makeBattleRng(gameState.seed, true);
+  if (action === "fight") fightBattleRound(battle, rng);
+  else if (action === "retreat") attackerBattleRetreat(battle, rng);
+  else if (action === "finish") finishBattle(battle, rng);
+  if (battle.outcome) return resolveBattle(battle);
+  gameState.activeBattle = battle;
+  saveGame();
+  return null;
+}
+
 function gift(officerId) {
   const officer = officers.find(o => o.id === officerId);
   const block = giftBlock(officer);
@@ -1072,6 +1882,7 @@ function endTurn() {
   gameState.actedOfficers = [];
   gameState.giftedOfficers = [];
   gameState.rankChangedOfficers = [];
+  gameState.marchedTroops = {};
   const result = {
     ok: true,
     messageKey: "log.endTurnFood",
@@ -1108,12 +1919,26 @@ function growCities() {
   return grown;
 }
 
+function restoreFactionCapitals() {
+  for (const id of FACTION_ORDER) factions[id].capital = FACTION_START_CAPITALS[id];
+}
+
+function resetMarchUi() {
+  ui.militaryMode = "recruit";
+  ui.marchTarget = null;
+  ui.marchTroops = null;
+  ui.marchOfficers = [null, "", ""];
+  ui.battleResult = null;
+}
+
 function newGame() {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
+  restoreFactionCapitals();
   playerFaction = "liu";
-  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [], seed: randomSeed(), weather: "clear" };
+  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [], giftedOfficers: [], rankChangedOfficers: [], seed: randomSeed(), weather: "clear", rivals: {}, marchedTroops: {}, activeBattle: null };
   gameState.weather = rollWeather(START_MONTH);
+  gameState.rivals = buildRivalStores(cities, playerFaction);
   chronicle = [];
   gameInProgress = true;
   addLog("log.welcome");
@@ -1128,6 +1953,11 @@ function newGame() {
     selectedRecruitOfficerId: null,
     selectedRecruitType: "spearmen",
     recruitAmount: null,
+    militaryMode: "recruit",
+    marchTarget: null,
+    marchTroops: null,
+    marchOfficers: [null, "", ""],
+    battleResult: null,
     sheet: null,
     saveStatus: null,
     historyOpen: false,
@@ -1639,6 +2469,39 @@ function resolveBattleWeather(rawWeather, fallbackWeather) {
   return resolved;
 }
 
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function fallbackBattleSection(fallback, section) {
+  if (isPlainObject(fallback) && isPlainObject(fallback[section])) return fallback[section];
+  return DEFAULT_BATTLE[section];
+}
+
+function resolveBattleNumber(rawSection, fallbackSection, key, valid, warn) {
+  if (isPlainObject(rawSection) && valid(rawSection[key])) return rawSection[key];
+  if (warn) console.warn("battle: " + key + " is missing or invalid");
+  if (isPlainObject(fallbackSection) && valid(fallbackSection[key])) return fallbackSection[key];
+  return DEFAULT_BATTLE.march[key] ?? DEFAULT_BATTLE.generals[key] ?? DEFAULT_BATTLE.troops[key] ??
+    DEFAULT_BATTLE.weatherEffects[key] ?? DEFAULT_BATTLE.roadDefense[key] ?? DEFAULT_BATTLE.rounds[key] ??
+    DEFAULT_BATTLE.forecast[key] ?? DEFAULT_BATTLE.rivals[key];
+}
+
+function resolveBattleSection(raw, fallback, section, fields, warnPrefix) {
+  const rawSection = isPlainObject(raw) ? raw[section] : null;
+  const fallbackSection = fallbackBattleSection(fallback, section);
+  if (!isPlainObject(rawSection)) console.warn("battle: missing " + section);
+  const resolved = {};
+  for (const [key, valid] of Object.entries(fields)) {
+    if (isPlainObject(rawSection) && valid(rawSection[key])) resolved[key] = rawSection[key];
+    else {
+      if (isPlainObject(rawSection)) console.warn("battle: " + warnPrefix + "." + key + " is missing or invalid");
+      resolved[key] = (isPlainObject(fallbackSection) && valid(fallbackSection[key])) ? fallbackSection[key] : DEFAULT_BATTLE[section][key];
+    }
+  }
+  return resolved;
+}
+
 function resolveBattleConfig(raw, fallback) {
   if (!isPlainObject(raw)) {
     console.warn("battle: data file is not an object; using the fallback copy");
@@ -1646,9 +2509,59 @@ function resolveBattleConfig(raw, fallback) {
   }
   const fallbackRoads = isPlainObject(fallback) ? fallback.roads : DEFAULT_BATTLE.roads;
   const fallbackWeather = isPlainObject(fallback) ? fallback.weather : DEFAULT_BATTLE.weather;
+  const whole = value => Number.isInteger(value);
+  const generals = resolveBattleSection(raw, fallback, "generals", {
+    leadershipWeight: value => isFiniteNumber(value) && value >= 0,
+    combatWeight: value => isFiniteNumber(value) && value >= 0,
+    intelligenceWeight: value => isFiniteNumber(value) && value >= 0,
+    charmWeight: value => isFiniteNumber(value) && value >= 0,
+    divisor: value => isFiniteNumber(value) && value > 0,
+    noOfficerScore: value => isFiniteNumber(value) && value > 0
+  }, "generals");
+  if (generals.leadershipWeight + generals.combatWeight + generals.intelligenceWeight + generals.charmWeight <= 0) {
+    console.warn("battle: generals weights must add up to more than 0");
+    Object.assign(generals, DEFAULT_BATTLE.generals);
+  }
   return {
     roadTypes: resolveBattleRoads(raw.roads, fallbackRoads),
-    weather: resolveBattleWeather(raw.weather, fallbackWeather)
+    weather: resolveBattleWeather(raw.weather, fallbackWeather),
+    march: resolveBattleSection(raw, fallback, "march", {
+      step: value => whole(value) && value >= 1,
+      minStay: value => whole(value) && value >= 0,
+      maxOfficers: value => whole(value) && value >= 1
+    }, "march"),
+    generals,
+    troops: resolveBattleSection(raw, fallback, "troops", {
+      counterBonus: value => isFiniteNumber(value) && value > 0,
+      cavalryAttackOpen: value => isFiniteNumber(value) && value > 0,
+      cavalryAttackMountain: value => isFiniteNumber(value) && value > 0,
+      cavalryDefend: value => isFiniteNumber(value) && value > 0,
+      archersDefend: value => isFiniteNumber(value) && value > 0
+    }, "troops"),
+    weatherEffects: resolveBattleSection(raw, fallback, "weatherEffects", {
+      rainArchers: value => isFiniteNumber(value) && value > 0,
+      rainCavalry: value => isFiniteNumber(value) && value > 0,
+      snowAttacker: value => isFiniteNumber(value) && value > 0,
+      windIntBonus: value => isFiniteNumber(value) && value > 0
+    }, "weatherEffects"),
+    roadDefense: resolveBattleSection(raw, fallback, "roadDefense", {
+      open: value => isFiniteNumber(value) && value > 0,
+      river: value => isFiniteNumber(value) && value > 0,
+      mountain: value => isFiniteNumber(value) && value > 0
+    }, "roadDefense"),
+    rounds: resolveBattleSection(raw, fallback, "rounds", {
+      lossRate: value => isFiniteNumber(value) && value > 0,
+      luckMin: value => whole(value) && value >= 0,
+      luckRange: value => whole(value) && value >= 1,
+      retreatRatio: value => isFiniteNumber(value) && value >= 0 && value < 1
+    }, "rounds"),
+    forecast: resolveBattleSection(raw, fallback, "forecast", {
+      runs: value => whole(value) && value >= 1,
+      seed: value => isValidSeed(value)
+    }, "forecast"),
+    rivals: resolveBattleSection(raw, fallback, "rivals", {
+      foodPerSoldier: value => isFiniteNumber(value) && value >= 0
+    }, "rivals")
   };
 }
 
@@ -1811,7 +2724,10 @@ function buildSave() {
       giftedOfficers: [...(gameState.giftedOfficers || [])],
       rankChangedOfficers: [...(gameState.rankChangedOfficers || [])],
       seed: gameState.seed,
-      weather: gameState.weather
+      weather: gameState.weather,
+      rivals: JSON.parse(JSON.stringify(gameState.rivals || {})),
+      marchedTroops: JSON.parse(JSON.stringify(gameState.marchedTroops || {})),
+      activeBattle: gameState.activeBattle ? JSON.parse(JSON.stringify(gameState.activeBattle)) : null
     },
     cities: cities.map(city => {
       ensureCityUnits(city);
@@ -1875,6 +2791,7 @@ function applySave(data) {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
   playerFaction = data.playerFaction;
+  restoreFactionCapitals();
   gameState = {
     year: data.gameState.year,
     month: data.gameState.month,
@@ -1887,7 +2804,10 @@ function applySave(data) {
     giftedOfficers: Array.isArray(data.gameState.giftedOfficers) ? [...data.gameState.giftedOfficers] : [],
     rankChangedOfficers: Array.isArray(data.gameState.rankChangedOfficers) ? [...data.gameState.rankChangedOfficers] : [],
     seed: isValidSeed(data.gameState.seed) ? data.gameState.seed : randomSeed(),
-    weather: isWeatherId(data.gameState.weather) ? data.gameState.weather : "clear"
+    weather: isWeatherId(data.gameState.weather) ? data.gameState.weather : "clear",
+    rivals: {},
+    marchedTroops: {},
+    activeBattle: null
   };
   for (const saved of data.cities) {
     const city = getCity(saved.id);
@@ -1932,6 +2852,10 @@ function applySave(data) {
     return restored;
   });
   trimChronicle();
+  gameState.rivals = restoreRivalStores(data.gameState.rivals, cities, playerFaction);
+  gameState.marchedTroops = restoreMarchedTroops(data.gameState.marchedTroops);
+  gameState.activeBattle = restoreActiveBattle(data.gameState.activeBattle);
+  syncFactionCapitals();
 }
 
 function continueGame() {
@@ -1944,6 +2868,11 @@ function continueGame() {
     ui.historyOpen = false;
     ui.historyFilter = "all";
     ui.historyFaction = "all";
+    if (gameState.activeBattle) {
+      ui.selectedCityId = gameState.activeBattle.toCityId;
+      ui.drawerTab = "military";
+      ui.militaryMode = "march";
+    }
     return true;
   }
   const data = readValidSave();
@@ -1960,6 +2889,11 @@ function continueGame() {
     selectedRecruitOfficerId: null,
     selectedRecruitType: "spearmen",
     recruitAmount: null,
+    militaryMode: "recruit",
+    marchTarget: null,
+    marchTroops: null,
+    marchOfficers: [null, "", ""],
+    battleResult: null,
     sheet: null,
     saveStatus: null,
     historyOpen: false,
@@ -1967,6 +2901,11 @@ function continueGame() {
     historyFaction: "all",
     pendingDemoteOfficerId: null
   });
+  if (gameState.activeBattle) {
+    ui.selectedCityId = gameState.activeBattle.toCityId;
+    ui.drawerTab = "military";
+    ui.militaryMode = "march";
+  }
   requestOpeningView();
   return true;
 }
@@ -2001,11 +2940,19 @@ function joinList(items) {
 function logText({ key, vars }) {
   const resolved = { ...vars };
   if (vars.city) resolved.city = cityName(vars.city);
+  if (vars.from) resolved.from = cityName(vars.from);
+  if (vars.to) resolved.to = cityName(vars.to);
+  if (vars.retreatCity) resolved.retreatCity = cityName(vars.retreatCity);
+  if (vars.freeCity) resolved.freeCity = cityName(vars.freeCity);
   if (vars.officer) resolved.officer = officerName(vars.officer);
+  if (vars.defender) resolved.defender = factionName(vars.defender);
+  if (vars.officers) {
+    resolved.officers = joinList(String(vars.officers).split(",").filter(Boolean).map(id => officerName(id)));
+  }
   if (vars.size) resolved.size = sizeName(vars.size);
   if (vars.rank) resolved.rank = rankName(vars.rank);
   if (vars.type) resolved.type = troopTypeLowerName(vars.type);
-  for (const field of ["income", "pay", "gold", "grown", "eaten", "troops", "pop", "max", "gain", "loyalty", "loss"]) {
+  for (const field of ["income", "pay", "gold", "grown", "eaten", "troops", "pop", "max", "gain", "loyalty", "loss", "food", "soldiers", "left", "attackerLosses", "defenderLosses", "retreatLoss", "returned", "rounds", "spearmen", "cavalry", "archers"]) {
     if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
   }
   return t(key, resolved);
@@ -2072,6 +3019,7 @@ function render() {
   renderSheets();
   renderMenuSaveStatus();
   renderUnusedActionsDialog();
+  renderBattleDialog();
   if (ui.screen === "game") renderMap();
   lastLayoutKey = layoutKey();
 }
@@ -2222,11 +3170,11 @@ function renderDrawer() {
   $("develop-quick-note").textContent = summaryNote;
   $("develop-rail-note").textContent = summaryNote;
   renderOfficerPickers(city, agriBlock, commerceBlock);
-  renderRecruitPanel(city);
+  renderMilitaryPanel(city);
   renderEndTurnWarnings();
-  $("end-turn").disabled = false;
-  $("end-turn-quick").disabled = false;
-  $("end-turn-rail").disabled = false;
+  $("end-turn").disabled = Boolean(gameState.activeBattle);
+  $("end-turn-quick").disabled = Boolean(gameState.activeBattle);
+  $("end-turn-rail").disabled = Boolean(gameState.activeBattle);
   $("city-quick-name").textContent = cityName(city.id);
   $("city-quick-holder").textContent = t("city.holder", { faction: factionName(city.owner) });
   $("city-quick-stats").textContent = t("city.quickStats", {
@@ -2358,6 +3306,175 @@ function recruitAmountOptionsHtml(max) {
   return options.join("");
 }
 
+function roadLabel(road) {
+  if (road === "river") return t("road.riverLabel");
+  if (road === "mountain") return t("road.mountainLabel");
+  return t("road.openLabel");
+}
+
+function marchDestinationLabel(fromId, toId) {
+  const dest = getCity(toId);
+  const road = roadType(fromId, toId);
+  const roadName = road === "river" || road === "mountain" ? t("road." + road) : "";
+  if (dest.owner === playerFaction) {
+    return roadName ? t("march.destOwnRoad", { city: cityName(toId), road: roadName }) : t("march.destOwn", { city: cityName(toId) });
+  }
+  if (!dest.owner) {
+    return roadName ? t("march.destUnclaimedRoad", { city: cityName(toId), road: roadName }) : t("march.destUnclaimed", { city: cityName(toId) });
+  }
+  return roadName
+    ? t("march.destFactionRoad", { city: cityName(toId), faction: factionName(dest.owner), road: roadName })
+    : t("march.destFaction", { city: cityName(toId), faction: factionName(dest.owner) });
+}
+
+function marchAmountOptionsHtml(max, value) {
+  const options = [];
+  const step = marchStep();
+  for (let n = 0; n <= max; n += step) {
+    options.push(`<option value="${n}">${h(formatNumber(n))}</option>`);
+  }
+  if (!options.length) options.push(`<option value="0">0</option>`);
+  return options.join("");
+}
+
+function marchOfficerOptionsHtml(cityId, selectedIds, slotId) {
+  const options = [`<option value="">${h(t("march.noOfficer"))}</option>`];
+  for (const officer of sortedMarchOfficers(cityId)) {
+    if (selectedIds.includes(officer.id) && officer.id !== slotId) continue;
+    options.push(`<option value="${h(officer.id)}">${h(t("march.officerOption", {
+      name: officerName(officer.id),
+      leadership: officer.leadership,
+      force: officer.force,
+      intelligence: officer.intelligence,
+      charm: officer.charm
+    }))}</option>`);
+  }
+  return options.join("");
+}
+
+function currentMarchSetup(city) {
+  const targetId = resolvedMarchTarget(city);
+  const attacking = Boolean(targetId && !destinationOwned(targetId));
+  const sent = resolvedMarchTroops(city, targetId);
+  const officerIds = selectedMarchOfficerIds(city, attacking);
+  return { targetId, attacking, sent, officerIds, totalSent: unitsTotal(sent) };
+}
+
+function renderMilitaryPanel(city) {
+  const mode = ui.militaryMode === "march" ? "march" : "recruit";
+  ui.militaryMode = mode;
+  document.querySelectorAll("[data-military-mode]").forEach(button => {
+    const active = button.dataset.militaryMode === mode;
+    button.setAttribute("aria-selected", active);
+  });
+  $("recruit-section").hidden = mode !== "recruit";
+  $("march-section").hidden = mode !== "march";
+  renderRecruitPanel(city);
+  renderMarchPanel(city);
+}
+
+function renderMarchPanel(city) {
+  const owned = Boolean(city && city.owner === playerFaction);
+  $("military-summary").textContent = city ? t("city.militarySummary", {
+    city: cityName(city.id),
+    population: formatNumber(city.population),
+    troops: formatNumber(city.troops)
+  }) : "";
+  $("march-view-only").hidden = owned;
+  $("march-controls").hidden = !owned;
+  if (!owned || !city) return;
+
+  const setup = currentMarchSetup(city);
+  const dests = roadsOf(city.id);
+  const targetSelect = $("march-target");
+  const targetHtml = dests.map(id => `<option value="${h(id)}">${h(marchDestinationLabel(city.id, id))}</option>`).join("");
+  if (targetSelect.innerHTML !== targetHtml) targetSelect.innerHTML = targetHtml;
+  if (setup.targetId) targetSelect.value = setup.targetId;
+
+  const lockedTotal = lockedTroopTotal(city);
+  for (const type of TROOP_TYPES) {
+    const others = TROOP_TYPES.filter(item => item !== type).reduce((sum, item) => sum + setup.sent[item], 0);
+    const max = maxSendableType(city, type, others);
+    const select = $(`march-${type}`);
+    const html = marchAmountOptionsHtml(max, setup.sent[type]);
+    if (select.innerHTML !== html) select.innerHTML = html;
+    select.value = String(setup.sent[type]);
+    $(`march-${type}-minus`).disabled = setup.sent[type] <= 0;
+    $(`march-${type}-plus`).disabled = setup.sent[type] >= max;
+  }
+
+  $("march-summary").textContent = t("march.summary", {
+    sending: formatNumber(setup.totalSent),
+    staying: formatNumber(city.troops - setup.totalSent),
+    min: formatNumber(marchMinStay())
+  });
+  $("march-locked").hidden = lockedTotal <= 0;
+  $("march-locked").textContent = lockedTotal > 0 ? t("march.lockedNote", { count: formatNumber(lockedTotal) }) : "";
+
+  const picks = resolvedMarchOfficers(city, setup.attacking);
+  $("march-officer-1-label").textContent = t(setup.attacking ? "march.commander" : "march.officer1");
+  for (let i = 0; i < 3; i++) {
+    const select = $(`march-officer-${i + 1}`);
+    const html = marchOfficerOptionsHtml(city.id, picks.filter(Boolean), picks[i]);
+    if (select.innerHTML !== html) select.innerHTML = html;
+    select.value = picks[i] || "";
+    select.disabled = i === 0 ? false : !picks[i - 1];
+  }
+
+  const forecastEl = $("march-forecast");
+  const showForecast = setup.attacking && setup.totalSent > 0 && setup.officerIds.length >= 1;
+  forecastEl.hidden = !showForecast;
+  if (showForecast) {
+    const dest = getCity(setup.targetId);
+    ensureCityUnits(dest);
+    const road = roadType(city.id, dest.id) || "open";
+    const weather = isWeatherId(gameState.weather) ? gameState.weather : "clear";
+    const defenderOfficerIds = defenderOfficersIn(dest).map(o => o.id);
+    const strengths = computeBattleStrengths({
+      attackerOfficerIds: setup.officerIds,
+      defenderOfficerIds,
+      attackerUnits: setup.sent,
+      defenderUnits: copyUnits(dest.units),
+      road,
+      weather,
+      defenderCity: dest
+    });
+    const forecast = forecastBattle({
+      attackerSoldiers: setup.totalSent,
+      defenderSoldiers: dest.troops,
+      attackerStrength: strengths.attackerStrength,
+      defenderStrength: strengths.defenderStrength,
+      defenderCanRetreat: Boolean(defenderRetreatCity(dest, dest.owner))
+    });
+    $("forecast-attack").textContent = strengths.attackerStrength.toFixed(2);
+    $("forecast-defense").textContent = strengths.defenderStrength.toFixed(2);
+    $("forecast-weather").textContent = weatherName(weather);
+    $("forecast-road").textContent = roadLabel(road);
+    $("forecast-win").textContent = `${forecast.winPct}%`;
+    $("forecast-loss").textContent = forecast.avgWinLoss === null ? t("officer.noLoyalty") : formatNumber(forecast.avgWinLoss);
+  }
+
+  const btn = $("march-btn");
+  const note = $("march-note");
+  if (!setup.attacking) {
+    btn.textContent = t("march.actionMove");
+    const canMove = setup.totalSent > 0 || setup.officerIds.length > 0;
+    btn.disabled = !canMove;
+    note.textContent = canMove ? "" : t("march.needSomething");
+  } else {
+    btn.textContent = t("march.actionAttack");
+    let reason = "";
+    if (setup.officerIds.length < 1) reason = t("march.needOfficer");
+    else if (maxSendableTotal(city) === 0) {
+      reason = lockedTotal > 0 && city.troops - lockedTotal < marchMinStay() + marchStep()
+        ? t("march.noReadySoldiers")
+        : t("march.needGarrison", { min: formatNumber(marchMinStay()) });
+    } else if (setup.totalSent === 0) reason = t("march.needSoldiers");
+    btn.disabled = Boolean(reason);
+    note.textContent = reason;
+  }
+}
+
 function renderRecruitPanel(city) {
   const owned = Boolean(city && city.owner === playerFaction);
   const officerId = owned ? resolvedRecruitOfficerId(city.id) : "";
@@ -2407,6 +3524,191 @@ function renderRecruitPanel(city) {
 
 function updateRecruitControls() {
   renderRecruitPanel(getCity(ui.selectedCityId));
+}
+
+function updateMarchControls() {
+  renderMarchPanel(getCity(ui.selectedCityId));
+}
+
+function rememberMarchTroops(city) {
+  const setup = currentMarchSetup(city);
+  ui.marchTroops = copyUnits(setup.sent);
+}
+
+function onMarchTargetChange(event) {
+  ui.marchTarget = event.target.value;
+  ui.marchTroops = null;
+  ui.marchOfficers = [null, "", ""];
+  updateMarchControls();
+}
+
+function onMarchTroopChange(type, value) {
+  const city = getCity(ui.selectedCityId);
+  rememberMarchTroops(city);
+  ui.marchTroops[type] = Number(value) || 0;
+  updateMarchControls();
+}
+
+function stepMarchTroop(type, delta) {
+  const city = getCity(ui.selectedCityId);
+  rememberMarchTroops(city);
+  ui.marchTroops[type] = Math.max(0, (ui.marchTroops[type] || 0) + delta);
+  updateMarchControls();
+}
+
+function onMarchOfficerChange(slot, value) {
+  const city = getCity(ui.selectedCityId);
+  const attacking = !destinationOwned(resolvedMarchTarget(city));
+  const picks = resolvedMarchOfficers(city, attacking);
+  picks[slot] = value;
+  if (slot === 0 && !value) {
+    picks[1] = "";
+    picks[2] = "";
+  }
+  if (slot === 1 && !value) picks[2] = "";
+  ui.marchOfficers = picks;
+  updateMarchControls();
+}
+
+function battleSideHtml(kind, battle, result) {
+  const attacking = kind === "attack";
+  const faction = attacking ? battle.attackerFaction : battle.defenderFaction;
+  const color = faction ? factionColor(faction) : "var(--neutral)";
+  const start = attacking ? battle.initialAttackerSoldiers : battle.initialDefenderSoldiers;
+  const left = attacking ? battle.attackerSoldiers : battle.defenderSoldiers;
+  const strength = attacking ? battle.attackerStrength : battle.defenderStrength;
+  const names = attacking
+    ? joinList(battle.attackerOfficerIds.map(id => officerName(id)))
+    : (battle.defenderOfficerIds.length ? joinList(battle.defenderOfficerIds.map(id => officerName(id))) : t("battle.noOfficers"));
+  const pct = start > 0 ? Math.max(0, Math.round((left / start) * 100)) : 0;
+  const el = $(attacking ? "battle-attackers" : "battle-defenders");
+  el.style.setProperty("--side-color", color);
+  return `<h3>${h(t(attacking ? "battle.attackers" : "battle.defenders"))}</h3>
+    <p>${h(names)}</p>
+    <p class="num">${h(t("battle.strength", { value: strength.toFixed(2) }))}</p>
+    <p class="num">${h(t("battle.soldiersRatio", { left: formatNumber(left), start: formatNumber(start) }))}</p>
+    <div class="battle-bar"><span style="width:${pct}%"></span></div>`;
+}
+
+function renderBattleDialog() {
+  const dialog = $("battle-dialog");
+  if (!dialog) return;
+  const battle = gameState.activeBattle || (ui.battleResult && ui.battleResult.battle);
+  const result = ui.battleResult;
+  const show = ui.screen === "game" && Boolean(battle);
+  if (!show) {
+    if (dialog.open) dialog.close();
+    return;
+  }
+  $("battle-title").textContent = t("battle.title", { city: cityName(battle.toCityId) });
+  $("battle-meta").textContent = `${t("battle.route", { from: cityName(battle.fromCityId), to: cityName(battle.toCityId) })} · ${weatherName(battle.weather)} · ${roadLabel(battle.road)}`;
+  $("battle-attackers").innerHTML = battleSideHtml("attack", battle, result);
+  $("battle-defenders").innerHTML = battleSideHtml("defend", battle, result);
+  const items = [];
+  if (result && result.undefended) {
+    items.push(`<li>${h(t("battle.undefended", { city: cityName(battle.toCityId) }))}</li>`);
+  }
+  for (const round of battle.rounds || []) {
+    items.push(`<li><strong>${h(t("battle.roundLabel", { round: round.round }))}</strong> ${h(t("battle.roundLine", {
+      attackerLoss: formatNumber(round.attackerLoss),
+      attackerLeft: formatNumber(round.attackerLeft),
+      defenderLoss: formatNumber(round.defenderLoss),
+      defenderLeft: formatNumber(round.defenderLeft)
+    }))}</li>`);
+  }
+  if (result && result.defenderRetreated) {
+    items.push(`<li class="is-retreat">${h(t("battle.defenderRetreatedLine", {
+      city: cityName(result.retreatCityId || battle.toCityId),
+      loss: formatNumber(result.retreatLoss),
+      left: formatNumber(result.defenderSoldiers)
+    }))}</li>`);
+  }
+  if (result && result.outcome === "retreat") {
+    items.push(`<li class="is-retreat">${h(t("battle.attackerRetreatedLine", {
+      city: cityName(battle.fromCityId),
+      loss: formatNumber(result.retreatLoss),
+      left: formatNumber(result.attackerSoldiers)
+    }))}</li>`);
+  }
+  $("battle-rounds").innerHTML = items.join("");
+  $("battle-rounds").scrollTop = $("battle-rounds").scrollHeight;
+
+  const done = Boolean(result);
+  $("battle-outcome").hidden = !done;
+  if (done) {
+    const lines = [];
+    if (result.outcome === "win") lines.push(`<strong>${h(t("battle.outcomeWin", { city: cityName(result.toCityId) }))}</strong>`);
+    else if (result.outcome === "retreat") lines.push(`<strong>${h(t("battle.outcomeRetreat", { city: cityName(result.toCityId) }))}</strong>`);
+    else lines.push(`<strong>${h(t("battle.outcomeLoss", { city: cityName(result.toCityId) }))}</strong>`);
+    if (result.outcome === "win") {
+      lines.push(`<p>${h(t("battle.garrisonSummary", {
+        city: cityName(result.toCityId),
+        left: formatNumber(result.attackerSoldiers),
+        spearmen: formatNumber(result.garrison.spearmen),
+        cavalry: formatNumber(result.garrison.cavalry),
+        archers: formatNumber(result.garrison.archers)
+      }))}</p>`);
+      if (result.lootGold > 0 || result.lootFood > 0) {
+        lines.push(`<p>${h(t("battle.lootSummary", { gold: formatNumber(result.lootGold), food: formatNumber(result.lootFood) }))}</p>`);
+      }
+      if (result.rulerWithdrew) {
+        lines.push(`<p>${h(t("battle.rulerWithdrew", { officer: officerName(result.rulerWithdrew.officer), city: cityName(result.rulerWithdrew.city) }))}</p>`);
+      }
+      if (result.officersRetreated && result.retreatCityId) {
+        lines.push(`<p>${h(t("battle.officersRetreated", { city: cityName(result.retreatCityId) }))}</p>`);
+      }
+      if (result.officersFree && result.freeCityId) {
+        lines.push(`<p>${h(t("battle.officersFree", { city: cityName(result.freeCityId) }))}</p>`);
+      }
+    } else if (result.attackerSoldiers > 0) {
+      lines.push(`<p>${h(t("battle.returnSummary", {
+        city: cityName(result.fromCityId),
+        left: formatNumber(result.attackerSoldiers),
+        spearmen: formatNumber(result.returned.spearmen),
+        cavalry: formatNumber(result.returned.cavalry),
+        archers: formatNumber(result.returned.archers)
+      }))}</p>`);
+    }
+    $("battle-outcome").innerHTML = lines.join("");
+  }
+
+  $("battle-fight-btn").hidden = done;
+  $("battle-retreat-btn").hidden = done;
+  $("battle-finish-btn").hidden = done;
+  $("battle-close-btn").hidden = !done;
+  if (!dialog.open) dialog.showModal();
+}
+
+function runMarch() {
+  if (gameState.activeBattle) return;
+  const city = getCity(ui.selectedCityId);
+  const setup = currentMarchSetup(city);
+  const result = march(city.id, setup.targetId, setup.sent, setup.officerIds);
+  if (!result.ok) {
+    addLog(result.messageKey, result.vars, { faction: playerFaction, kind: "other" });
+    saveGame();
+    render();
+    return;
+  }
+  if (!result.battle) {
+    addLog(result.messageKey, result.vars, { faction: playerFaction, kind: result.kind || "action" });
+  }
+  ui.marchTroops = null;
+  ui.marchOfficers = [null, "", ""];
+  saveGame();
+  render();
+}
+
+function runBattleAction(action) {
+  if (!gameState.activeBattle) return;
+  continueActiveBattle(action);
+  saveGame();
+  render();
+}
+
+function closeBattleDialog() {
+  ui.battleResult = null;
+  render();
 }
 
 function onRecruitOfficerChange(event) {
@@ -2791,6 +4093,9 @@ function selectCity(id, fromList) {
   ui.selectedRecruitOfficerId = null;
   ui.selectedRecruitType = "spearmen";
   ui.recruitAmount = null;
+  ui.marchTarget = null;
+  ui.marchTroops = null;
+  ui.marchOfficers = [null, "", ""];
   if (oneScreen() && fromList) {
     ui.sheet = null;
     centerOnCity(id);
@@ -3008,6 +4313,7 @@ function closeUnusedActionsDialog(endAnyway) {
 }
 
 function requestEndTurn(closeAfter, keepFocusId, openerId) {
+  if (gameState.activeBattle) return;
   if ($("unused-actions-dialog").open) return;
   if (!unusedActionReminders().length) {
     runEndTurn(closeAfter, keepFocusId);
@@ -3077,6 +4383,11 @@ function bindInput() {
       ui.drawerTab = tab.dataset.tab;
       renderDrawer();
     }
+    const militaryMode = e.target.closest("[data-military-mode]");
+    if (militaryMode) {
+      ui.militaryMode = militaryMode.dataset.militaryMode === "march" ? "march" : "recruit";
+      renderDrawer();
+    }
   });
 
   $("tabs").addEventListener("keydown", e => {
@@ -3128,6 +4439,33 @@ function bindInput() {
   $("recruit-minus").addEventListener("click", () => stepRecruitAmount(-RECRUIT_STEP));
   $("recruit-plus").addEventListener("click", () => stepRecruitAmount(RECRUIT_STEP));
   $("recruit-btn").addEventListener("click", () => runRecruit(oneScreen()));
+  $("march-target").addEventListener("change", onMarchTargetChange);
+  for (const type of TROOP_TYPES) {
+    $(`march-${type}`).addEventListener("change", e => onMarchTroopChange(type, e.target.value));
+    $(`march-${type}-minus`).addEventListener("click", () => stepMarchTroop(type, -marchStep()));
+    $(`march-${type}-plus`).addEventListener("click", () => stepMarchTroop(type, marchStep()));
+  }
+  $("march-max").addEventListener("click", () => {
+    const city = getCity(ui.selectedCityId);
+    ui.marchTroops = fillMaxMarchTroops(city);
+    updateMarchControls();
+  });
+  $("march-clear").addEventListener("click", () => {
+    ui.marchTroops = emptyUnits();
+    updateMarchControls();
+  });
+  $("march-officer-1").addEventListener("change", e => onMarchOfficerChange(0, e.target.value));
+  $("march-officer-2").addEventListener("change", e => onMarchOfficerChange(1, e.target.value));
+  $("march-officer-3").addEventListener("change", e => onMarchOfficerChange(2, e.target.value));
+  $("march-btn").addEventListener("click", runMarch);
+  $("battle-fight-btn").addEventListener("click", () => runBattleAction("fight"));
+  $("battle-retreat-btn").addEventListener("click", () => runBattleAction("retreat"));
+  $("battle-finish-btn").addEventListener("click", () => runBattleAction("finish"));
+  $("battle-close-btn").addEventListener("click", closeBattleDialog);
+  $("battle-dialog").addEventListener("cancel", e => {
+    if (gameState.activeBattle) e.preventDefault();
+    else closeBattleDialog();
+  });
   $("develop-agri").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", oneScreen(), "end-turn"));
   $("develop-commerce").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", oneScreen(), "end-turn"));
   $("develop-agri-quick").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", false, "end-turn-quick"));
@@ -3200,7 +4538,7 @@ function bindInput() {
   });
 
   document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || $("menu-dialog").open || $("demote-dialog").open || $("new-game-dialog").open || $("unused-actions-dialog").open) return;
+    if (e.key !== "Escape" || $("menu-dialog").open || $("demote-dialog").open || $("new-game-dialog").open || $("unused-actions-dialog").open || $("battle-dialog").open) return;
     if (ui.sheet) {
       e.preventDefault();
       closeSheet();

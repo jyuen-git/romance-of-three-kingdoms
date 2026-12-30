@@ -107,6 +107,84 @@ if (!weather || typeof weather !== "object" || Array.isArray(weather)) {
   }
 }
 
+function isPlain(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+function requireSection(name) {
+  if (!isPlain(raw[name])) {
+    problems.push(`${name} must be an object`);
+    return null;
+  }
+  return raw[name];
+}
+
+const march = requireSection("march");
+if (march) {
+  if (!isWhole(march.step, 1, Number.MAX_SAFE_INTEGER)) problems.push("march.step must be a whole number 1 or more");
+  if (!isWhole(march.minStay, 0, Number.MAX_SAFE_INTEGER)) problems.push("march.minStay must be a whole number 0 or more");
+  if (!isWhole(march.maxOfficers, 1, Number.MAX_SAFE_INTEGER)) problems.push("march.maxOfficers must be a whole number 1 or more");
+}
+
+const generals = requireSection("generals");
+if (generals) {
+  const weights = ["leadershipWeight", "combatWeight", "intelligenceWeight", "charmWeight"];
+  let sum = 0;
+  for (const key of weights) {
+    if (!isFiniteNumber(generals[key]) || generals[key] < 0) problems.push(`generals.${key} must be a number 0 or more`);
+    else sum += generals[key];
+  }
+  if (sum <= 0) problems.push("generals weights must add up to more than 0");
+  if (!isFiniteNumber(generals.divisor) || generals.divisor <= 0) problems.push("generals.divisor must be a number above 0");
+  if (!isFiniteNumber(generals.noOfficerScore) || generals.noOfficerScore <= 0) problems.push("generals.noOfficerScore must be a number above 0");
+}
+
+const troops = requireSection("troops");
+if (troops) {
+  for (const key of ["counterBonus", "cavalryAttackOpen", "cavalryAttackMountain", "cavalryDefend", "archersDefend"]) {
+    if (!isFiniteNumber(troops[key]) || troops[key] <= 0) problems.push(`troops.${key} must be a number above 0`);
+  }
+}
+
+const weatherEffects = requireSection("weatherEffects");
+if (weatherEffects) {
+  for (const key of ["rainArchers", "rainCavalry", "snowAttacker", "windIntBonus"]) {
+    if (!isFiniteNumber(weatherEffects[key]) || weatherEffects[key] <= 0) problems.push(`weatherEffects.${key} must be a number above 0`);
+  }
+}
+
+const roadDefense = requireSection("roadDefense");
+if (roadDefense) {
+  for (const key of ["open", "river", "mountain"]) {
+    if (!isFiniteNumber(roadDefense[key]) || roadDefense[key] <= 0) problems.push(`roadDefense.${key} must be a number above 0`);
+  }
+}
+
+const rounds = requireSection("rounds");
+if (rounds) {
+  if (!isFiniteNumber(rounds.lossRate) || rounds.lossRate <= 0) problems.push("rounds.lossRate must be a number above 0");
+  if (!isWhole(rounds.luckMin, 0, Number.MAX_SAFE_INTEGER)) problems.push("rounds.luckMin must be a whole number 0 or more");
+  if (!isWhole(rounds.luckRange, 1, Number.MAX_SAFE_INTEGER)) problems.push("rounds.luckRange must be a whole number 1 or more");
+  if (!isFiniteNumber(rounds.retreatRatio) || rounds.retreatRatio < 0 || rounds.retreatRatio >= 1) {
+    problems.push("rounds.retreatRatio must be a number from 0 up to but not including 1");
+  }
+}
+
+const forecast = requireSection("forecast");
+if (forecast) {
+  if (!isWhole(forecast.runs, 1, Number.MAX_SAFE_INTEGER)) problems.push("forecast.runs must be a whole number 1 or more");
+  if (!isWhole(forecast.seed, 1, 2147483646)) problems.push("forecast.seed must be a whole number from 1 to 2147483646");
+}
+
+const rivals = requireSection("rivals");
+if (rivals) {
+  if (!isFiniteNumber(rivals.foodPerSoldier) || rivals.foodPerSoldier < 0) {
+    problems.push("rivals.foodPerSoldier must be a number 0 or more");
+  }
+}
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
