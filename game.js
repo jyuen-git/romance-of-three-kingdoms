@@ -139,7 +139,7 @@ let playerFaction = "liu"; // You play as Liu Bei
 const START_YEAR = 201;
 const START_MONTH = 7;
 const START_FOOD = 6000;
-let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [] };
+let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], actedOfficers: [] };
 let chronicle = []; // newest first: { key, vars }
 let gameInProgress = false; // true after New Game or Continue, while this page stays open
 
@@ -156,6 +156,7 @@ const ui = {
   logOpen: true,
   camera: { x: 0, y: 0, k: 1 },
   pickedFaction: "liu",
+  selectedOfficerId: null,
   sheet: null,
   saveStatus: null
 };
@@ -167,6 +168,7 @@ let lastLayoutKey = "";
 
 const DEVELOP_COST = 100;
 const DEVELOP_GAIN = 3;
+const DEVELOP_GAIN_NONE = 2;
 const AGRI_MAX = 100;
 const COMMERCE_MAX = 100;
 const INCOME_PER_COMMERCE = 5;
@@ -248,6 +250,45 @@ function cityActedThisMonth(cityId) {
   return gameState.actedCities.includes(cityId);
 }
 
+function officerActedThisMonth(officerId) {
+  return (gameState.actedOfficers || []).includes(officerId);
+}
+
+function officerDevelopGain(officer) {
+  if (!officer) return DEVELOP_GAIN_NONE;
+  if (officer.intelligence >= 80) return 4;
+  if (officer.intelligence >= 50) return DEVELOP_GAIN;
+  return DEVELOP_GAIN_NONE;
+}
+
+function availableDevelopOfficers(cityId) {
+  return officers
+    .filter(o =>
+      o.faction === playerFaction &&
+      o.location === cityId &&
+      (!o.appears || o.appears <= gameState.year) &&
+      !officerActedThisMonth(o.id)
+    )
+    .sort((a, b) => b.intelligence - a.intelligence);
+}
+
+function resolvedDevelopOfficerId(cityId) {
+  const available = availableDevelopOfficers(cityId);
+  if (cityId === ui.selectedCityId) {
+    if (ui.selectedOfficerId === "") return "";
+    if (ui.selectedOfficerId && available.some(o => o.id === ui.selectedOfficerId)) {
+      return ui.selectedOfficerId;
+    }
+  }
+  return available[0] ? available[0].id : "";
+}
+
+function selectedDevelopGain(cityId) {
+  const officerId = resolvedDevelopOfficerId(cityId);
+  if (!officerId) return DEVELOP_GAIN_NONE;
+  return officerDevelopGain(officers.find(o => o.id === officerId));
+}
+
 function isFactionId(id) {
   return typeof id === "string" && Object.prototype.hasOwnProperty.call(factions, id);
 }
@@ -261,7 +302,7 @@ function developBlock(city, kind) {
   return null;
 }
 
-function developNoteText(block, kind) {
+function developNoteText(block, kind, gain) {
   if (block === "notOwned") return t("action.notOwned");
   if (block === "agriMax") return t("action.agriMax", { max: AGRI_MAX });
   if (block === "commerceMax") return t("action.commerceMax", { max: COMMERCE_MAX });
@@ -269,11 +310,11 @@ function developNoteText(block, kind) {
   if (block === "notEnoughGold") return t("action.notEnoughGold", { gold: DEVELOP_COST });
   return t(kind === "commerce" ? "action.developCommerceCost" : "action.developAgriCost", {
     gold: DEVELOP_COST,
-    gain: DEVELOP_GAIN
+    gain
   });
 }
 
-function developSummaryNote(agriBlock, commerceBlock) {
+function developSummaryNote(agriBlock, commerceBlock, gain) {
   if (agriBlock === "notOwned" || commerceBlock === "notOwned") return t("action.notOwned");
   if (
     (agriBlock === "alreadyDeveloped" && commerceBlock === "alreadyDeveloped") ||
@@ -288,7 +329,7 @@ function developSummaryNote(agriBlock, commerceBlock) {
   if (agriBlock === "agriMax" && commerceBlock === "commerceMax") return t("action.developBothMax", { max: AGRI_MAX });
   if (agriBlock === "agriMax") return t("action.agriMax", { max: AGRI_MAX });
   if (commerceBlock === "commerceMax") return t("action.commerceMax", { max: COMMERCE_MAX });
-  return t("action.developQuickCost", { gold: DEVELOP_COST, gain: DEVELOP_GAIN });
+  return t("action.developQuickCost", { gold: DEVELOP_COST, gain });
 }
 
 // Only End Turn advances the calendar. Future actions should not call this.
@@ -303,7 +344,7 @@ function advanceMonth() {
 
 // ---------- Actions (change state, return a result, never touch the DOM) ----------
 
-function develop(cityId, kind = "agriculture") {
+function develop(cityId, kind = "agriculture", officerId) {
   const city = getCity(cityId);
   const block = developBlock(city, kind);
   if (block === "notOwned") {
@@ -321,20 +362,44 @@ function develop(cityId, kind = "agriculture") {
   if (block === "notEnoughGold") {
     return { ok: false, messageKey: "log.notEnoughGold", vars: {} };
   }
+  if (officerId === undefined) officerId = resolvedDevelopOfficerId(cityId);
+  officerId = officerId || "";
+  if (officerId) {
+    const officer = officers.find(o => o.id === officerId);
+    if (officer && officerActedThisMonth(officerId)) {
+      return { ok: false, messageKey: "log.officerActed", vars: { officer: officerId } };
+    }
+    if (!availableDevelopOfficers(cityId).some(o => o.id === officerId)) {
+      return { ok: false, messageKey: "log.officerUnavailable", vars: { city: city.id } };
+    }
+  }
+  const officer = officerId ? officers.find(o => o.id === officerId) : null;
+  const baseGain = officerDevelopGain(officer);
   gameState.gold -= DEVELOP_COST;
   let gain;
   if (kind === "commerce") {
     const commerceBefore = city.commerce;
-    city.commerce = Math.min(COMMERCE_MAX, city.commerce + DEVELOP_GAIN);
+    city.commerce = Math.min(COMMERCE_MAX, city.commerce + baseGain);
     gain = city.commerce - commerceBefore;
-    gameState.actedCities.push(city.id);
-    return { ok: true, messageKey: "log.developedCommerce", vars: { city: city.id, gain, gold: DEVELOP_COST } };
+  } else {
+    const agricultureBefore = city.agriculture;
+    city.agriculture = Math.min(AGRI_MAX, city.agriculture + baseGain);
+    gain = city.agriculture - agricultureBefore;
   }
-  const agricultureBefore = city.agriculture;
-  city.agriculture = Math.min(AGRI_MAX, city.agriculture + DEVELOP_GAIN);
-  gain = city.agriculture - agricultureBefore;
   gameState.actedCities.push(city.id);
-  return { ok: true, messageKey: "log.developed", vars: { city: city.id, gain, gold: DEVELOP_COST } };
+  if (officerId) gameState.actedOfficers.push(officerId);
+  if (officerId) {
+    return {
+      ok: true,
+      messageKey: kind === "commerce" ? "log.developedCommerceOfficer" : "log.developedAgriOfficer",
+      vars: { officer: officerId, city: city.id, gain, gold: DEVELOP_COST }
+    };
+  }
+  return {
+    ok: true,
+    messageKey: kind === "commerce" ? "log.developedCommerce" : "log.developed",
+    vars: { city: city.id, gain, gold: DEVELOP_COST }
+  };
 }
 
 function endTurn() {
@@ -353,6 +418,7 @@ function endTurn() {
   gameState.food = Math.max(0, gameState.food + grown - eaten);
   advanceMonth();
   gameState.actedCities = [];
+  gameState.actedOfficers = [];
   return {
     ok: true,
     messageKey: "log.endTurnFood",
@@ -364,7 +430,7 @@ function newGame() {
   cities.splice(0, cities.length, ...JSON.parse(initialCities));
   officers.splice(0, officers.length, ...JSON.parse(initialOfficers));
   playerFaction = "liu";
-  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [] };
+  gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], actedOfficers: [] };
   chronicle = [];
   gameInProgress = true;
   addLog("log.welcome");
@@ -375,6 +441,7 @@ function newGame() {
     drawerTab: "domestic",
     logOpen: true,
     camera: { x: 0, y: 0, k: 1 },
+    selectedOfficerId: null,
     sheet: null,
     saveStatus: null
   });
@@ -415,6 +482,14 @@ function isValidSave(data) {
     for (const id of state.actedCities) {
       if (typeof id !== "string" || !CITY_IDS.includes(id) || acted.has(id)) return false;
       acted.add(id);
+    }
+    if (state.actedOfficers !== undefined) {
+      if (!Array.isArray(state.actedOfficers)) return false;
+      const actedOfficers = new Set();
+      for (const id of state.actedOfficers) {
+        if (typeof id !== "string" || !OFFICER_IDS.includes(id) || actedOfficers.has(id)) return false;
+        actedOfficers.add(id);
+      }
     }
 
     if (!Array.isArray(data.cities) || data.cities.length !== CITY_IDS.length) return false;
@@ -488,7 +563,8 @@ function buildSave() {
       turn: gameState.turn,
       gold: gameState.gold,
       food: gameState.food,
-      actedCities: [...gameState.actedCities]
+      actedCities: [...gameState.actedCities],
+      actedOfficers: [...gameState.actedOfficers]
     },
     cities: cities.map(city => ({
       id: city.id,
@@ -536,7 +612,8 @@ function applySave(data) {
     turn: data.gameState.turn,
     gold: data.gameState.gold,
     food: data.gameState.food === undefined ? START_FOOD : data.gameState.food,
-    actedCities: [...data.gameState.actedCities]
+    actedCities: [...data.gameState.actedCities],
+    actedOfficers: Array.isArray(data.gameState.actedOfficers) ? [...data.gameState.actedOfficers] : []
   };
   for (const saved of data.cities) {
     const city = getCity(saved.id);
@@ -563,6 +640,7 @@ function applySave(data) {
 function continueGame() {
   if (gameInProgress) {
     ui.screen = "game";
+    ui.selectedOfficerId = null;
     return true;
   }
   const data = readValidSave();
@@ -575,6 +653,7 @@ function continueGame() {
     drawerTab: "domestic",
     logOpen: true,
     camera: { x: 0, y: 0, k: 1 },
+    selectedOfficerId: null,
     sheet: null,
     saveStatus: null
   });
@@ -595,6 +674,7 @@ function joinList(items) {
 function logText({ key, vars }) {
   const resolved = { ...vars };
   if (vars.city) resolved.city = cityName(vars.city);
+  if (vars.officer) resolved.officer = officerName(vars.officer);
   for (const field of ["income", "pay", "gold", "grown", "eaten"]) {
     if (typeof resolved[field] === "number") resolved[field] = formatNumber(resolved[field]);
   }
@@ -765,7 +845,8 @@ function renderDrawer() {
   // Domestic
   const agriBlock = developBlock(city, "agriculture");
   const commerceBlock = developBlock(city, "commerce");
-  const summaryNote = developSummaryNote(agriBlock, commerceBlock);
+  const gain = selectedDevelopGain(city.id);
+  const summaryNote = developSummaryNote(agriBlock, commerceBlock, gain);
   $("domestic-food").textContent = t("hud.foodValue", { food: formatNumber(gameState.food) });
   $("develop-agri").disabled = Boolean(agriBlock);
   $("develop-commerce").disabled = Boolean(commerceBlock);
@@ -773,10 +854,11 @@ function renderDrawer() {
   $("develop-commerce-quick").disabled = Boolean(commerceBlock);
   $("develop-agri-rail").disabled = Boolean(agriBlock);
   $("develop-commerce-rail").disabled = Boolean(commerceBlock);
-  $("develop-agri-note").textContent = developNoteText(agriBlock, "agriculture");
-  $("develop-commerce-note").textContent = developNoteText(commerceBlock, "commerce");
+  $("develop-agri-note").textContent = developNoteText(agriBlock, "agriculture", gain);
+  $("develop-commerce-note").textContent = developNoteText(commerceBlock, "commerce", gain);
   $("develop-quick-note").textContent = summaryNote;
   $("develop-rail-note").textContent = summaryNote;
+  renderOfficerPickers(city, agriBlock, commerceBlock);
   $("end-turn").disabled = false;
   $("end-turn-quick").disabled = false;
   $("end-turn-rail").disabled = false;
@@ -813,6 +895,68 @@ function renderDrawer() {
     ${elsewhere.length ? `<h3 class="section-title">${h(t("officer.elsewhere"))}</h3>${elsewhere.map(officerRow).join("")}` : ""}`;
 }
 
+const OFFICER_PICKERS = [
+  { wrap: "develop-officer-wrap", select: "develop-officer" },
+  { wrap: "develop-officer-quick-wrap", select: "develop-officer-quick" },
+  { wrap: "develop-officer-rail-wrap", select: "develop-officer-rail" }
+];
+
+function officerPickerOptionsHtml(cityId) {
+  const options = availableDevelopOfficers(cityId).map(officer => {
+    const gain = officerDevelopGain(officer);
+    return `<option value="${h(officer.id)}">${h(t("action.developOfficerOption", {
+      name: officerName(officer.id),
+      intelligence: officer.intelligence,
+      gain
+    }))}</option>`;
+  });
+  options.push(`<option value="">${h(t("action.developNoOfficer", { gain: DEVELOP_GAIN_NONE }))}</option>`);
+  return options.join("");
+}
+
+function renderOfficerPickers(city, agriBlock, commerceBlock) {
+  const owned = Boolean(city && city.owner === playerFaction);
+  const html = owned ? officerPickerOptionsHtml(city.id) : "";
+  const value = owned ? resolvedDevelopOfficerId(city.id) : "";
+  const disabled = Boolean(agriBlock && commerceBlock);
+  for (const picker of OFFICER_PICKERS) {
+    const wrap = $(picker.wrap);
+    const select = $(picker.select);
+    wrap.hidden = !owned;
+    if (select.innerHTML !== html) select.innerHTML = html;
+    select.value = value;
+    select.disabled = owned ? disabled : true;
+  }
+}
+
+function syncOfficerPickerValues() {
+  const city = getCity(ui.selectedCityId);
+  if (!city || city.owner !== playerFaction) return;
+  const value = resolvedDevelopOfficerId(city.id);
+  for (const picker of OFFICER_PICKERS) {
+    const select = $(picker.select);
+    if (select.value !== value) select.value = value;
+  }
+}
+
+function updateDevelopNotes() {
+  const city = getCity(ui.selectedCityId);
+  const agriBlock = developBlock(city, "agriculture");
+  const commerceBlock = developBlock(city, "commerce");
+  const gain = selectedDevelopGain(city.id);
+  $("develop-agri-note").textContent = developNoteText(agriBlock, "agriculture", gain);
+  $("develop-commerce-note").textContent = developNoteText(commerceBlock, "commerce", gain);
+  const summaryNote = developSummaryNote(agriBlock, commerceBlock, gain);
+  $("develop-quick-note").textContent = summaryNote;
+  $("develop-rail-note").textContent = summaryNote;
+}
+
+function onOfficerPickerChange(event) {
+  ui.selectedOfficerId = event.target.value;
+  syncOfficerPickerValues();
+  updateDevelopNotes();
+}
+
 function officerLocation(o) {
   const city = getCity(o.location);
   if (!city) return t("app.unknown");
@@ -827,14 +971,15 @@ function officerCard(o) {
   const role = officerRole(o);
   const name = officerName(o.id);
   const other = otherLocale();
-  return `<article class="officer officer-card" data-officer="${o.id}" style="--faction:${color}">
+  const acted = Boolean(o.faction) && officerActedThisMonth(o.id);
+  return `<article class="officer officer-card${acted ? " is-acted" : ""}" data-officer="${o.id}"${acted ? ` data-acted="true"` : ""} style="--faction:${color}">
     ${officerPortrait(name, role, color)}
     <div class="officer-body">
       <div class="officer-head">
         <strong class="officer-name">${h(name)}</strong>
         <span class="muted" lang="${other}">${h(officerName(o.id, other))}</span>
       </div>
-      <div class="muted">${h(t("officer.location", { role: t(`role.${role}`), city: officerLocation(o) }))}</div>
+      <div class="officer-meta"><span class="muted">${h(t("officer.location", { role: t(`role.${role}`), city: officerLocation(o) }))}</span>${acted ? `<span class="acted-badge">${h(t("officer.actedThisMonth"))}</span>` : ""}</div>
       <div class="officer-stats">
         ${STATS.map(s => {
           // Free officers serve no one, so they have no loyalty.
@@ -853,13 +998,15 @@ function officerRow(o) {
   const color = factionColor(o.faction);
   const role = officerRole(o);
   const name = officerName(o.id);
-  return `<button type="button" class="officer officer-row" data-officer="${o.id}" data-select="${o.location}" style="--faction:${color}">
+  const acted = Boolean(o.faction) && officerActedThisMonth(o.id);
+  return `<button type="button" class="officer officer-row${acted ? " is-acted" : ""}" data-officer="${o.id}" data-select="${o.location}"${acted ? ` data-acted="true"` : ""} style="--faction:${color}">
     <span class="seal" aria-hidden="true">${sealChar(name)}</span>
     <span class="row-body">
       <span class="row-head">
         <strong class="officer-name">${h(name)}</strong>
         <svg class="role-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">${roleGlyph(role, "var(--vermilion)")}</svg>
         <span class="muted">${h(t("officer.location", { role: t(`role.${role}`), city: officerLocation(o) }))}</span>
+        ${acted ? `<span class="acted-badge">${h(t("officer.actedThisMonth"))}</span>` : ""}
       </span>
       <span class="row-stats num">
         ${STATS.map(s => `<span class="${o[s] >= 90 ? "high" : ""}">${h(t(`officer.${s}`))} ${o[s]}</span>`).join("")}
@@ -934,6 +1081,7 @@ function closeSheet() {
 function selectCity(id, fromList) {
   if (!getCity(id)) return;
   ui.selectedCityId = id;
+  ui.selectedOfficerId = null;
   if (oneScreen() && fromList) {
     ui.sheet = null;
     centerOnCity(id);
@@ -947,9 +1095,10 @@ function switchLanguage(code) {
 }
 
 function runDevelop(cityId, kind, closeAfter, endTurnFocusId) {
-  const result = develop(cityId, kind);
+  const result = develop(cityId, kind, resolvedDevelopOfficerId(cityId));
   addLog(result.messageKey, result.vars);
   saveGame();
+  if (result.ok) ui.selectedOfficerId = null;
   if (closeAfter) ui.sheet = null;
   render();
   if (closeAfter && sheetOpener && typeof sheetOpener.focus === "function") {
@@ -964,6 +1113,7 @@ function runEndTurn(closeAfter, keepFocusId) {
   const result = endTurn();
   addLog(result.messageKey, result.vars);
   saveGame();
+  ui.selectedOfficerId = null;
   if (closeAfter) ui.sheet = null;
   render();
   if (closeAfter && sheetOpener && typeof sheetOpener.focus === "function") {
@@ -1034,6 +1184,9 @@ function bindInput() {
   $("new-game-dialog").addEventListener("close", () => {
     if ($("new-game-dialog").returnValue !== "confirm" && ui.screen === "title") $("new-game").focus();
   });
+  for (const picker of OFFICER_PICKERS) {
+    $(picker.select).addEventListener("change", onOfficerPickerChange);
+  }
   $("develop-agri").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", oneScreen(), "end-turn"));
   $("develop-commerce").addEventListener("click", () => runDevelop(ui.selectedCityId, "commerce", oneScreen(), "end-turn"));
   $("develop-agri-quick").addEventListener("click", () => runDevelop(ui.selectedCityId, "agriculture", false, "end-turn-quick"));

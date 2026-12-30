@@ -12,7 +12,8 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - Prototype starting in month 7 of 201 with 8 warlords, 71 officers (including 5 free officers) and 20 cities
 - Ink-on-parchment UI: Title/Setup screen, top bar, relief map with pan and zoom, right drawer with tabs, collapsible Chronicle
 - English and Traditional Chinese (`en`, `zh-Hant`); the Chinese title is 三國演義
-- Turns are months (12 per year). Only End Turn advances the month: +5 gold per Commerce, −10 gold per 1,000 soldiers (gold floor 0), player-city population +0.5% rounded down. Develop: 100 gold, +3 agriculture (cap 100), once per city per month; it does not advance the turn
+- Turns are months (12 per year). Only End Turn advances the month: +5 gold per Commerce, −10 gold per 1,000 soldiers (gold floor 0), player-city population +0.5% rounded down, and food from Agriculture. A new game starts with `gameState.food` 6,000. Each owned city adds 200 food per Agriculture and each soldier eats 1 food (food floor 0)
+- Two Develop actions: Develop Agriculture and Develop Commerce. Each costs 100 gold, once per city per month, and does not advance the turn. The player picks an officer in that city (or No officer). INT 80+ adds 4, INT 50–79 adds 3, INT below 50 or No officer adds 2. Agriculture and Commerce still cap at 100. Each officer can act once per month. The officer picker is a native `<select>` above the Develop buttons, with the highest-INT available officer pre-selected
 - Pure HTML + CSS + JavaScript (no framework, no build step)
 - Deployed via GitHub Pages from the `main` branch
 
@@ -54,7 +55,7 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `README.md` — basic overview
 
 ## Conventions
-- Game actions such as `develop(cityId)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM.
+- Game actions such as `develop(cityId, kind, officerId)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM.
 - `render()` draws the UI from `gameState`, `cities`, `officers` and `ui`.
 - Every user-visible string lives in the locale files. Use named placeholders such as `{city}`.
 - After changing a locale file, run `node tools/locales.js` and commit the updated `locales/fallback.js`, `index.html` and `version.json`.
@@ -69,8 +70,8 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - City: id, owner, population, importance (1–3, historical), agriculture, commerce, gold, troops, neighbors, and an optional `periodName` flag that shows the `period.<id>` name in the city details
 - Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`. City ids stay stable when a display name changes; `beiping` is shown as Ji 薊
 - Roads are the union of both directions of the neighbor lists
-- UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction }`
-- Game state: `gameState { year, month, turn, gold, actedCities }`
+- UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction, selectedOfficerId }` (`null` auto-picks the suggested officer, `""` is No officer)
+- Game state: `gameState { year, month, turn, gold, food, actedCities, actedOfficers }`
 - Player starts as Liu Bei at Xinye in month 7 of 201
 
 ## Open Questions
