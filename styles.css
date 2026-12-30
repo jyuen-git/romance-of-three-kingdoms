@@ -214,20 +214,20 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
 .develop-option { display: grid; gap: var(--sp-1); min-width: 0; }
 .develop-actions button { min-width: 0; width: 100%; padding: 6px var(--sp-2); }
 .develop-note { min-height: calc(var(--fs-min) * 1.62 * 2); }
-.officer-picker, .amount-picker {
+.officer-picker, .type-picker, .amount-picker {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
 }
-.officer-picker label, .amount-picker label {
+.officer-picker label, .type-picker label, .amount-picker label {
   flex: none;
   font-size: var(--fs-min);
   font-weight: 600;
   color: var(--ink-soft);
   white-space: nowrap;
 }
-.officer-picker select, .amount-picker select {
+.officer-picker select, .type-picker select, .amount-picker select {
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -243,8 +243,8 @@ button.compact-btn { min-width: 104px; padding: var(--sp-1) var(--sp-3); }
   cursor: pointer;
   touch-action: manipulation;
 }
-.officer-picker select:hover:not(:disabled), .amount-picker select:hover:not(:disabled) { background: var(--parchment-deep); }
-.officer-picker select:disabled, .amount-picker select:disabled { opacity: 0.5; cursor: not-allowed; }
+.officer-picker select:hover:not(:disabled), .type-picker select:hover:not(:disabled), .amount-picker select:hover:not(:disabled) { background: var(--parchment-deep); }
+.officer-picker select:disabled, .type-picker select:disabled, .amount-picker select:disabled { opacity: 0.5; cursor: not-allowed; }
 #panel-military .recruit-row label { min-width: 4em; }
 .amount-stepper {
   flex: 1;
@@ -307,6 +307,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
 .stat-row .bar > span { background: var(--faction); }
 .stat-row .bar > span.high { background: var(--vermilion); }
 .stat-row-growth dt { white-space: nowrap; }
+.stat-row-army dt { white-space: nowrap; }
 .stat-row-growth.is-ready dd { color: var(--vermilion); }
 .bar { display: block; height: 5px; background: var(--parchment-deep); border-radius: 3px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--ink); }
@@ -692,10 +693,18 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
   .city-icon svg { width: 44px; height: 48px; }
   .city-details .holder-badge { margin-bottom: 0; }
   .city { padding: 6px var(--sp-3); }
-  .drawer { gap: var(--sp-2); }
+  .drawer { padding: var(--sp-2) var(--sp-3); gap: var(--sp-1); }
+  .drawer-footer {
+    margin: 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2));
+    padding: var(--sp-1) var(--sp-3);
+  }
   .drawer-body { gap: var(--sp-1); }
   .tab-panel { gap: var(--sp-1); }
   #panel-domestic .section-title { margin-top: 0; }
+  .develop-note, .recruit-note { line-height: 1.35; min-height: calc(var(--fs-min) * 1.35 * 2); }
+  .officer-picker select, .type-picker select, .amount-picker select { min-height: 32px; padding: 2px var(--sp-2); }
+  .drawer .section-title { font-size: 16px; }
+  #panel-domestic .develop-actions button { padding: 4px var(--sp-2); }
 }
 
 @media (min-width: 1001px) and (max-height: 740px) and (pointer: fine),
@@ -751,7 +760,7 @@ html[lang="zh-Hant"] .city-label text { font-family: var(--font-serif); font-wei
     min-height: 44px;
   }
   .officer-action-demote { min-height: 44px; }
-  .officer-picker select, .amount-picker select {
+  .officer-picker select, .type-picker select, .amount-picker select {
     min-height: 44px;
     font-size: 16px;
   }

@@ -8,15 +8,15 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - Starts in month 7 of 201, with Liu Bei at Xinye
 - 8 warlords (Cao Cao, Liu Bei, Sun Quan, Yuan Shao, Liu Biao, Liu Zhang, Zhang Lu, Ma Teng)
 - 71 officers, including 5 free officers; some later officers appear in a set year. Each officer has Leadership, Force, Defense, Intelligence, Charm and Loyalty. Starting loyalty depends on the king's Charm. In Personnel, the player can give gifts to, promote and demote their own officers
-- 20 cities with ownership, values and positions based on the situation around 201. Each city is Small, Medium or Large and can grow on End Turn when Agriculture + Commerce is high enough
+- 20 cities with ownership, values and positions based on the situation around 201. Each city is Small, Medium or Large and can grow on End Turn when Agriculture + Commerce is high enough. Each city's troops are split into Spearmen, Cavalry and Archers, shown on an Army row in city details
 - Ink-on-parchment interface with a Title/Setup screen and a game HUD
 - Interactive relief map with pan and zoom, territory borders, roads and bannered city markers
 - City details drawer with Domestic, Military, Personnel and Diplomacy tabs, officer cards, a collapsible Chronicle and a dated History view
 - English and Traditional Chinese (`en`, `zh-Hant`)
 - Two Develop actions: Develop Agriculture and Develop Commerce. Each costs 100 gold, once per city each month, and does not advance the turn. Pick an officer in that city, or No officer. Intelligence 80 or more adds 4, 50 to 79 adds 3, and below 50 or No officer adds 2. Values still stop at 100. Each officer can act once per month
-- Recruit on the Military tab: pick an amount in steps of 100, up to 2% of the city's population rounded down to 100, or what gold covers. Recruits leave the population and join the troops at once. Pick an officer, or No officer. Each 100 soldiers cost 18 gold with Leadership 80 or more, 20 with 50 to 79, and 22 below 50 or with No officer. Each city can recruit once per month. Recruit does not advance the turn
+- Recruit on the Military tab: pick an officer or No officer, a troop type (Spearmen, Cavalry or Archers), and an amount in steps of 100, up to 2% of the city's population rounded down to 100, or what gold covers. Recruits leave the population and join that troop type at once. Each 100 soldiers cost 18 gold with Leadership 80 or more, 20 with 50 to 79, and 22 below 50 or with No officer, plus 0 extra gold for Spearmen, 5 for Cavalry and 2 for Archers. Each city can recruit once per month. Recruit does not advance the turn
 - Food: a new game starts with `gameState.food` 6,000. On End Turn, owned cities add 200 food per Agriculture and each soldier eats 1 food
-- End Turn: if any owned city can still Develop or Recruit, a reminder lists those cities. Go back keeps the month; End Turn in the prompt continues. End Turn then advances one month, pays 5 gold per Commerce, takes 1 gold per 100 soldiers rounded down, grows player-city population by 0.5%, and updates food. If gold or food cannot cover the army, soldiers leave. A warning by End Turn shows how many would leave
+- End Turn: if any owned city can still Develop or Recruit, a reminder lists those cities. Go back keeps the month; End Turn in the prompt continues. End Turn then advances one month, pays 5 gold per Commerce, takes 1 gold per 100 soldiers rounded down, grows player-city population by 0.5%, and updates food. If gold or food cannot cover the army, soldiers leave. In each city the largest troop type leaves first; ties go Spearmen, then Cavalry, then Archers. A warning by End Turn shows how many would leave
 - History: Chronicle entries are dated and grouped by month, newest first. Filter by All, Your actions or Monthly reports. On desktop, History opens from the Chronicle bar; on phones, the Chronicle sheet is the history. The newest 1,000 entries are kept. Older undated entries appear under Earlier
 
 Only Liu Bei is playable for now. Diplomacy is a placeholder. The game autosaves in this browser, and Continue restores that save.
@@ -39,6 +39,8 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `data/city-sizes-fallback.js` — generated copy of those sizes for opening `index.html` as a file
 - `data/loyalty.json` — Charm loyalty offset, gift cost and loyalty, and General / Senior general ranks
 - `data/loyalty-fallback.js` — generated copy of those loyalty settings for opening `index.html` as a file
+- `data/troop-types.json` — extra recruit gold per 100 soldiers and each city's starting Spearmen / Cavalry / Archers shares
+- `data/troop-types-fallback.js` — generated copy of those troop types for opening `index.html` as a file
 - `map-data.js` — city positions, coastline, rivers and terrain
 - `map-art.js` — generates the relief terrain and territory borders
 - `map.js` — map drawing, city selection, pan and zoom
@@ -50,6 +52,7 @@ Open `index.html` in a browser, or serve the folder with any static server.
 - `tools/officer-stats.js` — regenerates `data/officer-stats-fallback.js` from `data/officer-stats.json`
 - `tools/city-sizes.js` — regenerates `data/city-sizes-fallback.js` from `data/city-sizes.json`
 - `tools/loyalty.js` — regenerates `data/loyalty-fallback.js` from `data/loyalty.json`
+- `tools/troop-types.js` — regenerates `data/troop-types-fallback.js` from `data/troop-types.json`
 - `tools/version.js` — versions the CSS and JS URLs in `index.html` and writes `version.json`
 - `version.json` — the current page version, used to reload a stale cached page
 
@@ -96,6 +99,21 @@ If a value is missing or not allowed, the game uses the fallback copy and names 
 
 ```
 node tools/loyalty.js
+```
+
+so the fallback copy stays in sync.
+
+## Editing troop types
+Edit `data/troop-types.json`. `spearmen`, `cavalry` and `archers` each hold `extraGold`, a whole number 0 or more, added to the officer's recruit cost per 100 soldiers. `cities` lists each city id with `spearmen`, `cavalry` and `archers` shares as whole numbers 0 or more that add up to 100.
+
+On the live site, changing only that file is enough. Save the file and refresh. The game fetches `data/troop-types.json` with no cache, so no tool needs to run. Changed starting shares affect New Game only. Changed `extraGold` applies to Continue and New Game. If a saved city's units are missing or do not add up to its troops, Continue splits that city's troops again by the current shares.
+
+If a value is missing or not allowed, the game uses the fallback copy and names the item in the browser console. A bad city share replaces all three shares of that city. If the whole file cannot be read, the title screen says so and the game uses the built-in troop types.
+
+`data/troop-types-fallback.js` is only for opening `index.html` as a file and for that recovery. After you change the JSON in this repository, run:
+
+```
+node tools/troop-types.js
 ```
 
 so the fallback copy stays in sync.
