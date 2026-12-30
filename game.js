@@ -1352,6 +1352,7 @@ function renderDrawer() {
   const here = officersAt(city.id);
 
   $("drawer").style.setProperty("--faction", color);
+  $("city-details").style.setProperty("--faction", color);
   $("city-details").innerHTML = `
     <div class="eyebrow">${h(t("city.details"))}</div>
     <div class="city-head">
