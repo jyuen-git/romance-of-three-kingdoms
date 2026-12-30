@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Romance of the Three Kingdoms - Prototype</title>
-  <meta name="app-version" content="f391a788aa">
+  <meta name="app-version" content="a6382df329">
   <script>
     // Reload once when this page came from a stale browser cache.
     // tools/version.js writes the app-version above and version.json.
@@ -47,7 +47,7 @@
     })();
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=fe31d67d57">
+  <link rel="stylesheet" href="styles.css?v=93c886dbc6">
 </head>
 <body>
   <main id="title-screen" class="screen title-screen" hidden>
@@ -90,6 +90,28 @@
           <svg id="map" viewBox="0 0 1000 700" width="100%" preserveAspectRatio="xMidYMid meet" role="group"></svg>
         </div>
         <div id="legend" class="legend" role="group" data-i18n-label="map.legend"></div>
+        <section id="history-panel" class="history-panel" role="region" aria-labelledby="history-title" hidden>
+          <div class="history-header">
+            <h2 id="history-title" data-i18n="history.title"></h2>
+            <button type="button" id="history-close" class="icon-btn sheet-close" data-i18n-label="sheet.close">×</button>
+          </div>
+          <div id="history-view" class="history-view">
+            <div id="history-controls" class="history-controls">
+              <div id="history-filters" class="history-filters" role="group" data-i18n-label="history.filterLabel">
+                <button type="button" class="history-filter-btn" data-history-filter="all" data-i18n="history.filterAll" aria-pressed="true"></button>
+                <button type="button" class="history-filter-btn" data-history-filter="action" data-i18n="history.filterActions" aria-pressed="false"></button>
+                <button type="button" class="history-filter-btn" data-history-filter="report" data-i18n="history.filterReports" aria-pressed="false"></button>
+                <button type="button" class="history-filter-btn" data-history-filter="battle" data-i18n="history.filterBattles" aria-pressed="false" hidden></button>
+                <button type="button" class="history-filter-btn" data-history-filter="relation" data-i18n="history.filterRelations" aria-pressed="false" hidden></button>
+              </div>
+              <div id="history-faction-wrap" class="history-faction" hidden>
+                <label for="history-faction" data-i18n="history.warlord"></label>
+                <select id="history-faction"></select>
+              </div>
+            </div>
+            <div id="history-list" class="history-list" role="region" data-i18n-label="history.entriesLabel" tabindex="0"></div>
+          </div>
+        </section>
       </section>
 
       <aside id="drawer" class="drawer">
@@ -207,7 +229,10 @@
     </nav>
 
     <section class="chronicle">
-      <button type="button" id="log-toggle" class="log-toggle" aria-controls="log"></button>
+      <div class="chronicle-bar">
+        <button type="button" id="log-toggle" class="log-toggle" aria-controls="log"></button>
+        <button type="button" id="history-open" class="history-open" aria-controls="history-panel" aria-expanded="false" data-i18n="history.open"></button>
+      </div>
       <div id="log" class="log" aria-live="polite"></div>
     </section>
   </main>
@@ -238,12 +263,12 @@
     </div>
   </dialog>
 
-  <script src="locales/fallback.js?v=17a0f8a615"></script>
+  <script src="locales/fallback.js?v=adb7a61833"></script>
   <script src="i18n.js?v=6d98c54707"></script>
   <script src="map-data.js?v=829f38b931"></script>
   <script src="map-art.js?v=1acf735a06"></script>
   <script src="graphics.js?v=7454294933"></script>
   <script src="map.js?v=61cd29130f"></script>
-  <script src="game.js?v=7119314494"></script>
+  <script src="game.js?v=b08c708f9d"></script>
 </body>
 </html>

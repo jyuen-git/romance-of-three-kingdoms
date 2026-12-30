@@ -140,11 +140,13 @@ const START_YEAR = 201;
 const START_MONTH = 7;
 const START_FOOD = 6000;
 let gameState = { year: START_YEAR, month: START_MONTH, turn: 1, gold: 1500, food: START_FOOD, actedCities: [], recruitedCities: [], actedOfficers: [] };
-let chronicle = []; // newest first: { key, vars }
+let chronicle = []; // newest first: { key, vars, year?, month?, faction?, kind? }
 let gameInProgress = false; // true after New Game or Continue, while this page stays open
 
 const SAVE_KEY = "rotk.save";
 const SAVE_VERSION = 1;
+const CHRONICLE_LIMIT = 1000;
+const LOG_KINDS = ["action", "report", "battle", "relation", "other"];
 const CITY_IDS = cities.map(c => c.id);
 const OFFICER_IDS = officers.map(o => o.id);
 
@@ -160,12 +162,16 @@ const ui = {
   selectedRecruitOfficerId: null,
   recruitAmount: null,
   sheet: null,
-  saveStatus: null
+  saveStatus: null,
+  historyOpen: false,
+  historyFilter: "all",
+  historyFaction: "all"
 };
 
 const SHEETS = ["city", "domestic", "military", "personnel", "diplomacy", "chronicle"];
 let sheetOpener = null;
 let menuOpener = null;
+let historyOpener = null;
 let lastLayoutKey = "";
 
 const DEVELOP_COST = 100;
@@ -611,9 +617,7 @@ function endTurn() {
       income: preview.income,
       pay: preview.pay,
       grown: preview.grown,
-      eaten: preview.eaten,
-      year: gameState.year,
-      month: gameState.month
+      eaten: preview.eaten
     }
   };
   if (preview.leaving > 0) {
@@ -644,15 +648,34 @@ function newGame() {
     selectedRecruitOfficerId: null,
     recruitAmount: null,
     sheet: null,
-    saveStatus: null
+    saveStatus: null,
+    historyOpen: false,
+    historyFilter: "all",
+    historyFaction: "all"
   });
   requestOpeningView();
   saveGame();
 }
 
 // vars hold ids, so old entries re-translate when the language changes.
-function addLog(key, vars = {}) {
-  chronicle.unshift({ key, vars });
+function addLog(key, vars = {}, meta = {}) {
+  chronicle.unshift({
+    key,
+    vars,
+    year: meta.year ?? gameState.year,
+    month: meta.month ?? gameState.month,
+    faction: meta.faction === undefined ? playerFaction : meta.faction,
+    kind: meta.kind ?? "other"
+  });
+  if (chronicle.length > CHRONICLE_LIMIT) chronicle.length = CHRONICLE_LIMIT;
+}
+
+function isDatedLog(entry) {
+  return entry.year !== undefined && entry.month !== undefined;
+}
+
+function trimChronicle() {
+  if (chronicle.length > CHRONICLE_LIMIT) chronicle.length = CHRONICLE_LIMIT;
 }
 
 // ---------- Saves ----------
@@ -732,6 +755,11 @@ function isValidSave(data) {
           if (value !== null && typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return false;
         }
       }
+      if ((entry.year === undefined) !== (entry.month === undefined)) return false;
+      if (entry.year !== undefined && !isWholeNumber(entry.year, START_YEAR)) return false;
+      if (entry.month !== undefined && (!isWholeNumber(entry.month, 1) || entry.month > 12)) return false;
+      if (entry.faction !== undefined && entry.faction !== null && !isFactionId(entry.faction)) return false;
+      if (entry.kind !== undefined && !LOG_KINDS.includes(entry.kind)) return false;
     }
     return seenCities.size === CITY_IDS.length && seenOfficers.size === OFFICER_IDS.length;
   } catch (err) {
@@ -798,7 +826,14 @@ function buildSave() {
       if (officer.appears) saved.appears = officer.appears;
       return saved;
     }),
-    chronicle: chronicle.map(entry => ({ key: entry.key, vars: { ...entry.vars } }))
+    chronicle: chronicle.map(entry => {
+      const saved = { key: entry.key, vars: { ...entry.vars } };
+      if (entry.year !== undefined) saved.year = entry.year;
+      if (entry.month !== undefined) saved.month = entry.month;
+      if (entry.faction !== undefined) saved.faction = entry.faction;
+      if (entry.kind !== undefined) saved.kind = entry.kind;
+      return saved;
+    })
   };
 }
 
@@ -845,7 +880,15 @@ function applySave(data) {
     officer.location = saved.location;
     if (saved.appears) officer.appears = saved.appears;
   }
-  chronicle = data.chronicle.map(entry => ({ key: entry.key, vars: { ...(entry.vars || {}) } }));
+  chronicle = data.chronicle.map(entry => {
+    const restored = { key: entry.key, vars: { ...(entry.vars || {}) } };
+    if (entry.year !== undefined) restored.year = entry.year;
+    if (entry.month !== undefined) restored.month = entry.month;
+    if (entry.faction !== undefined) restored.faction = entry.faction;
+    if (entry.kind !== undefined) restored.kind = entry.kind;
+    return restored;
+  });
+  trimChronicle();
 }
 
 function continueGame() {
@@ -854,6 +897,9 @@ function continueGame() {
     ui.selectedOfficerId = null;
     ui.selectedRecruitOfficerId = null;
     ui.recruitAmount = null;
+    ui.historyOpen = false;
+    ui.historyFilter = "all";
+    ui.historyFaction = "all";
     return true;
   }
   const data = readValidSave();
@@ -870,7 +916,10 @@ function continueGame() {
     selectedRecruitOfficerId: null,
     recruitAmount: null,
     sheet: null,
-    saveStatus: null
+    saveStatus: null,
+    historyOpen: false,
+    historyFilter: "all",
+    historyFaction: "all"
   });
   requestOpeningView();
   return true;
@@ -909,6 +958,7 @@ function syncLayoutChrome() {
   const root = document.documentElement;
   const one = oneScreen();
   if (!one) ui.sheet = null;
+  if (one) ui.historyOpen = false;
   if (cityPanelLayout() && ui.sheet === "city") ui.sheet = null;
   root.classList.toggle("one-screen", one);
   root.classList.toggle("sheet-open", Boolean(one && ui.sheet && ui.screen === "game"));
@@ -916,7 +966,7 @@ function syncLayoutChrome() {
   else delete root.dataset.sheet;
   $("sheet-backdrop").hidden = !(one && ui.sheet && ui.screen === "game");
   placeCityDetails();
-  placeChronicleLog();
+  placeHistoryView();
 }
 
 function placeCityDetails() {
@@ -928,12 +978,14 @@ function placeCityDetails() {
   }
 }
 
-function placeChronicleLog() {
-  const log = $("log");
+function placeHistoryView() {
+  const view = $("history-view");
+  const panel = $("history-panel");
   if (oneScreen() && ui.sheet === "chronicle" && ui.screen === "game") {
-    $("drawer-body").insertBefore(log, $("tabs"));
-  } else if (log.parentElement !== document.querySelector(".chronicle")) {
-    document.querySelector(".chronicle").appendChild(log);
+    const body = $("drawer-body");
+    if (view.parentElement !== body) body.insertBefore(view, $("tabs"));
+  } else if (view.parentElement !== panel) {
+    panel.appendChild(view);
   }
 }
 
@@ -949,6 +1001,7 @@ function render() {
   renderTopBar();
   renderDrawer();
   renderChronicle();
+  renderHistory();
   renderSheets();
   renderMenuSaveStatus();
   if (ui.screen === "game") renderMap();
@@ -1345,9 +1398,162 @@ function renderChronicle() {
   toggle.setAttribute("aria-expanded", ui.logOpen);
   toggle.innerHTML = `<span aria-hidden="true">${ui.logOpen ? "▾" : "▸"}</span> ${h(t("hud.chronicle"))}`;
   const logEl = $("log");
-  logEl.hidden = oneScreen() ? ui.sheet !== "chronicle" : !ui.logOpen;
+  logEl.hidden = oneScreen() ? true : !ui.logOpen;
   logEl.innerHTML = chronicle.map(entry => `<div class="log-entry">${h(logText(entry))}</div>`).join("");
   $("chronicle-latest").textContent = chronicle[0] ? logText(chronicle[0]) : "";
+}
+
+function historyWarlords() {
+  const seen = new Set();
+  for (const entry of chronicle) {
+    if (isFactionId(entry.faction)) seen.add(entry.faction);
+  }
+  return FACTION_ORDER.filter(id => seen.has(id));
+}
+
+function historyHasKind(kind) {
+  return chronicle.some(entry => entry.kind === kind);
+}
+
+function normalizeHistoryFilters() {
+  if ((ui.historyFilter === "battle" && !historyHasKind("battle")) ||
+      (ui.historyFilter === "relation" && !historyHasKind("relation"))) {
+    ui.historyFilter = "all";
+  }
+  if (ui.historyFaction !== "all" && !historyWarlords().includes(ui.historyFaction)) {
+    ui.historyFaction = "all";
+  }
+}
+
+function historyEntryMatches(entry) {
+  if (!isDatedLog(entry)) {
+    return ui.historyFilter === "all" && ui.historyFaction === "all";
+  }
+  if (ui.historyFaction !== "all" && entry.faction !== ui.historyFaction) return false;
+  if (ui.historyFilter === "all") return true;
+  if (ui.historyFilter === "action") return entry.kind === "action" && entry.faction === playerFaction;
+  if (ui.historyFilter === "report") return entry.kind === "report";
+  if (ui.historyFilter === "battle") return entry.kind === "battle";
+  if (ui.historyFilter === "relation") return entry.kind === "relation";
+  return false;
+}
+
+function historyGroups() {
+  const months = [];
+  const byMonth = new Map();
+  const earlier = [];
+  for (const entry of chronicle) {
+    if (!historyEntryMatches(entry)) continue;
+    if (!isDatedLog(entry)) {
+      earlier.push(entry);
+      continue;
+    }
+    const key = `${entry.year}-${entry.month}`;
+    let group = byMonth.get(key);
+    if (!group) {
+      group = { year: entry.year, month: entry.month, entries: [] };
+      byMonth.set(key, group);
+      months.push(group);
+    }
+    group.entries.push(entry);
+  }
+  months.sort((a, b) => b.year - a.year || b.month - a.month);
+  return { months, earlier };
+}
+
+function renderHistoryFactionSelect() {
+  const wrap = $("history-faction-wrap");
+  const select = $("history-faction");
+  const warlords = historyWarlords();
+  wrap.hidden = warlords.length < 2;
+  const html = [`<option value="all">${h(t("history.allWarlords"))}</option>`]
+    .concat(warlords.map(id => `<option value="${h(id)}">${h(factionName(id))}</option>`))
+    .join("");
+  if (select.innerHTML !== html) select.innerHTML = html;
+  select.value = warlords.includes(ui.historyFaction) || ui.historyFaction === "all" ? ui.historyFaction : "all";
+}
+
+function historyEntryHtml(entry, showFaction) {
+  const color = showFaction && isFactionId(entry.faction) ? factionColor(entry.faction) : "";
+  const style = color ? ` style="--entry-faction:${color}"` : "";
+  const cls = color ? "history-entry is-attributed" : "history-entry";
+  return `<li class="${cls}"${style}>${h(logText(entry))}</li>`;
+}
+
+function renderHistory() {
+  normalizeHistoryFilters();
+  const panel = $("history-panel");
+  const openBtn = $("history-open");
+  const one = oneScreen();
+  const showPanel = !one && ui.historyOpen && ui.screen === "game";
+  panel.hidden = !showPanel;
+  openBtn.setAttribute("aria-expanded", showPanel ? "true" : "false");
+
+  for (const button of document.querySelectorAll("[data-history-filter]")) {
+    const value = button.dataset.historyFilter;
+    const visible = value === "all" || value === "action" || value === "report" || historyHasKind(value);
+    button.hidden = !visible;
+    button.setAttribute("aria-pressed", ui.historyFilter === value ? "true" : "false");
+  }
+  renderHistoryFactionSelect();
+
+  const { months, earlier } = historyGroups();
+  const showFaction = historyWarlords().length >= 2;
+  const list = $("history-list");
+  if (!months.length && !earlier.length) {
+    list.innerHTML = `<p class="history-empty muted">${h(t("history.empty"))}</p>`;
+    return;
+  }
+  const groups = months.map(group => `
+    <section class="history-group">
+      <h3 class="history-heading num">${h(t("history.monthHeading", { year: group.year, month: group.month }))}</h3>
+      <ul class="history-entries">
+        ${group.entries.map(entry => historyEntryHtml(entry, showFaction)).join("")}
+      </ul>
+    </section>`);
+  if (earlier.length) {
+    groups.push(`
+    <section class="history-group">
+      <h3 class="history-heading is-earlier">${h(t("history.earlier"))}</h3>
+      <ul class="history-entries">
+        ${earlier.map(entry => historyEntryHtml(entry, showFaction)).join("")}
+      </ul>
+    </section>`);
+  }
+  list.innerHTML = groups.join("");
+}
+
+function openHistory(opener) {
+  if (oneScreen() || ui.screen !== "game") return;
+  historyOpener = opener || document.activeElement;
+  ui.historyOpen = true;
+  render();
+  $("history-close").focus({ preventScroll: true });
+}
+
+function closeHistory() {
+  if (!ui.historyOpen) return;
+  ui.historyOpen = false;
+  render();
+  const target = historyOpener && document.contains(historyOpener) ? historyOpener : $("history-open");
+  if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+  historyOpener = null;
+}
+
+function setHistoryFilter(value) {
+  ui.historyFilter = value;
+  if (value === "action" && ui.historyFaction !== "all" && ui.historyFaction !== playerFaction) {
+    ui.historyFaction = "all";
+  }
+  render();
+}
+
+function setHistoryFaction(value) {
+  ui.historyFaction = value;
+  if (ui.historyFilter === "action" && ui.historyFaction !== "all" && ui.historyFaction !== playerFaction) {
+    ui.historyFilter = "all";
+  }
+  render();
 }
 
 function sheetTitleKey(sheet) {
@@ -1423,7 +1629,7 @@ function switchLanguage(code) {
 
 function runDevelop(cityId, kind, closeAfter, endTurnFocusId) {
   const result = develop(cityId, kind, resolvedDevelopOfficerId(cityId));
-  addLog(result.messageKey, result.vars);
+  addLog(result.messageKey, result.vars, { faction: playerFaction, kind: result.ok ? "action" : "other" });
   saveGame();
   if (result.ok) ui.selectedOfficerId = null;
   if (closeAfter) ui.sheet = null;
@@ -1439,7 +1645,7 @@ function runDevelop(cityId, kind, closeAfter, endTurnFocusId) {
 function runRecruit(closeAfter) {
   const city = getCity(ui.selectedCityId);
   const result = recruit(ui.selectedCityId, resolvedRecruitAmount(city), resolvedRecruitOfficerId(ui.selectedCityId));
-  addLog(result.messageKey, result.vars);
+  addLog(result.messageKey, result.vars, { faction: playerFaction, kind: result.ok ? "action" : "other" });
   saveGame();
   if (result.ok) {
     ui.selectedRecruitOfficerId = null;
@@ -1456,9 +1662,12 @@ function runRecruit(closeAfter) {
 }
 
 function runEndTurn(closeAfter, keepFocusId) {
+  const endingYear = gameState.year;
+  const endingMonth = gameState.month;
   const result = endTurn();
-  addLog(result.messageKey, result.vars);
-  if (result.desertion) addLog(result.desertion.messageKey, result.desertion.vars);
+  const reportMeta = { faction: playerFaction, kind: "report", year: endingYear, month: endingMonth };
+  addLog(result.messageKey, result.vars, reportMeta);
+  if (result.desertion) addLog(result.desertion.messageKey, result.desertion.vars, reportMeta);
   saveGame();
   ui.selectedOfficerId = null;
   ui.selectedRecruitOfficerId = null;
@@ -1558,6 +1767,19 @@ function bindInput() {
     ui.logOpen = !ui.logOpen;
     renderChronicle();
   });
+  $("history-open").addEventListener("click", e => {
+    if (ui.historyOpen) closeHistory();
+    else openHistory(e.currentTarget);
+  });
+  $("history-close").addEventListener("click", closeHistory);
+  $("history-filters").addEventListener("click", e => {
+    const button = e.target.closest("[data-history-filter]");
+    if (!button || button.hidden) return;
+    setHistoryFilter(button.dataset.historyFilter);
+  });
+  $("history-faction").addEventListener("change", e => {
+    setHistoryFaction(e.target.value);
+  });
 
   const menu = $("menu-dialog");
   const openMenu = opener => {
@@ -1580,6 +1802,7 @@ function bindInput() {
     menu.close("title");
     ui.screen = "title";
     ui.sheet = null;
+    ui.historyOpen = false;
     ui.saveStatus = null;
     render();
     ($("continue").disabled ? $("new-game") : $("continue")).focus();
@@ -1592,9 +1815,15 @@ function bindInput() {
   });
 
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && ui.sheet && !$("menu-dialog").open) {
+    if (e.key !== "Escape" || $("menu-dialog").open) return;
+    if (ui.sheet) {
       e.preventDefault();
       closeSheet();
+      return;
+    }
+    if (ui.historyOpen) {
+      e.preventDefault();
+      closeHistory();
     }
   });
 
