@@ -1,0 +1,8 @@
+const {chromium,devices}=require('playwright');const U=process.argv[2];
+(async()=>{const b=await chromium.launch({proxy:{server:process.env.HTTPS_PROXY}});const errs=[];const mk=async(o)=>{const c=await b.newContext(o||{viewport:{width:1366,height:768}}),p=await c.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errs.push(e.message));return p};
+const op=async p=>{await p.goto(U);await p.locator('#new-game').waitFor()};
+await Promise.all([(async()=>{const p=await mk();await op(p);await p.click('#new-game');for(let i=0;i<66;i++){if(await p.locator('#develop-agri').isEnabled())await p.click('#develop-agri');await p.click('#end-turn')}
+const s=()=>p.evaluate(()=>JSON.stringify([gameState,cities,officers,[...document.querySelectorAll('#log .log-entry')].map(e=>e.textContent),playerFaction]));const a=await s();await p.reload();await p.locator('#new-game').waitFor();await p.click('#continue');const z=await s();const n=await p.evaluate(()=>gameState.year+'/'+gameState.month+' turn '+gameState.turn+' log '+chronicle.length+' bytes '+localStorage.getItem('rotk.save').length);console.log('long game identical',a===z,n);
+await p.click('#end-turn');console.log('plays on after Continue',await p.evaluate(()=>gameState.turn))})(),
+(async()=>{const p=await mk();await op(p);await p.click('#new-game');await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error('full')}});await p.click('#develop-agri');await p.click('#menu-open:visible,#menu-open-nav:visible');await p.click('#menu-save');console.log('blocked storage message:',await p.locator('#menu-save-status').innerText(),'gold',await p.evaluate(()=>gameState.gold))})()]);
+console.log('errors',JSON.stringify(errs));await b.close()})()

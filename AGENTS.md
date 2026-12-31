@@ -62,9 +62,11 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `tools/battle.js` — regenerates `data/battle-fallback.js` from `data/battle.json`
 - `tools/version.js` — adds a content hash (`?v=...`) to every local CSS and JS URL in `index.html` and writes the page version to `index.html` and `version.json`
 - `version.json` — the current page version, checked by an inline script in `index.html`
+- `tests/` — browser tests, run by GitHub on every pull request; see `tests/README.md`
 - `README.md` — basic overview
 
 ## Conventions
+- Before opening a pull request, run `node tests/run.js` and fix any failure. When a feature changes an older result on purpose, correct that test in the same pull request and say so; never delete or skip a test to make it pass.
 - Game actions such as `develop(cityId, kind, officerId)`, `recruit(cityId, amount, officerId, troopType)` and `march(fromCityId, toCityId, sentUnits, officerIds)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM. `endTurn()` may also return `desertion: { messageKey, vars }` and `growth: [{ city, size, faction }]`.
 - `loadDataFile(path, fallback, noticeKey)` fetches a `data/*.json` file with no cache. If the whole file cannot be read over HTTP, it warns, records a title notice, and returns the fallback.
 - `render()` draws the UI from `gameState`, `cities`, `officers` and `ui`.
