@@ -30,15 +30,18 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - **ROTK Designer** — map layout, visual style for cities/officers, game menu
 - **ROTK Developer** — implements features, map, graphics, i18n system; opens pull requests to `main`
 - **ROTK Localization** — owns English + Traditional Chinese strings (`en.json` / `zh-Hant.json`)
-- **ROTK Game Tester** — verifies the live site after updates
+- **ROTK Game Tester** — writes the tests for each new feature, checks its screens, and confirms the live site loads after a deploy
 
 ## Workflow
-1. Requirement comes in
-2. Designer produces spec
-3. Localization prepares strings if needed
-4. Developer implements on a branch and opens a pull request to `main`
-5. The pull request is reviewed and merged into `main`
-6. Game Tester verifies the live GitHub Pages site
+GitHub runs the tests in `tests/` on every pull request, so nobody replays old features by hand.
+
+1. A requirement comes in with numbered test cases
+2. Designer produces a spec, and Localization prepares strings, if needed
+3. **Developer** builds it on a branch and runs `node tests/run.js`. Fix every failure before opening the pull request to `main`
+4. **Tester, before merge:** add `tests/suites/<id>.js` with one test per numbered case, add the id to `tests/suites.txt`, and push both to the same branch. Run only that suite, then look at the new screens on desktop and phone in both languages. After a fix, rerun only what failed
+5. **Reviewer** starts once the check "Play the game in a browser" is green. Review only the changes, and confirm that every numbered case has a test and that no test was weakened
+6. Merge into `main` only when the check is green and the review passes
+7. **Tester, after deploy:** confirm that the live site loads and `version.json` shows the new version
 
 ## Key Files
 - `index.html` — Title/Setup screen, HUD markup and History panel
