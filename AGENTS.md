@@ -15,6 +15,8 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 - Turns are months (12 per year). If any owned city can still Develop or Recruit, End Turn first shows a reminder listing those cities; Go back leaves the month unchanged, and End Turn in the prompt ends the turn. Only End Turn advances the month: +5 gold per Commerce, −1 gold per 100 soldiers rounded down (gold floor 0), player-city population +0.5% rounded down, and food from Agriculture. A new game starts with `gameState.food` 6,000. Each owned city adds 200 food per Agriculture and each soldier eats 1 food (food floor 0). If gold cannot cover army pay, 100 soldiers leave for each gold short. If food cannot cover the army, 1 soldier leaves for each food short. If both are short, only the larger number leaves. Soldiers leave the player's city with the most troops first. In each city the largest troop type leaves first until it reaches 0, then the next largest; ties go spearmen, cavalry, archers. Before End Turn, a warning by the button shows how many soldiers would leave
 - Two Develop actions: Develop Agriculture and Develop Commerce. Each costs 100 gold, once per city per month, and does not advance the turn. The player picks an officer in that city (or No officer). INT 80+ adds 4, INT 50–79 adds 3, INT below 50 or No officer adds 2. Agriculture and Commerce still cap at 100. Each officer can act once per month. The officer picker is a native `<select>` above the Develop buttons, with the highest-INT available officer pre-selected
 - Recruit is on the Military tab. The player picks an officer (or No officer), highest Leadership first, a troop type (Spearmen, Cavalry or Archers; Spearmen at first), and an amount in steps of 100, up to 2% of the city's population rounded down to 100, or what gold covers if that is less. The maximum is selected by default. Recruits leave the population and join that troop type at once. Each 100 soldiers cost 18 gold with LDR 80+, 20 with LDR 50–79, and 22 below 50 or with No officer, plus `extraGold` from `data/troop-types.json` (0 / 5 / 2). Each city can recruit once per month, separately from Develop. An officer who has already acted this month cannot recruit. Recruit does not advance the turn
+- The Personnel tab manages officer loyalty: Gift, Promote and Demote, each at most once per officer per month (promoting and demoting share one). The ruler's Charm raises or lowers each officer's starting loyalty. Loyalty stops at 99, or 100 for officers who start at 100. Gold costs, loyalty changes and the number of places per rank come from `data/loyalty.json`
+- The game saves itself in the browser (`localStorage`, key `rotk.save`), and Continue on the title screen loads it. There is one save per browser
 - The Chronicle is a dated history. Each new entry stores `year`, `month`, `faction` and `kind` (`action`, `report`, `battle`, `relation`, or `other`). `addLog(key, vars, { faction, kind })` defaults to the player's faction and `other`. End Turn reports belong to the month that is ending, and `log.endTurnFood` no longer repeats the date. The newest 1,000 entries are kept. On desktop, a History button opens a panel over the map; on phones, the Chronicle sheet is the history. Entries are newest first under month headings. Filters: All, Your actions, Monthly reports, plus Battles or Relations once such an entry exists, and a warlord filter once a second warlord has an entry. Older undated entries stay undated and appear last under Earlier, only when the filter is All. Existing `log.*` keys stay so older saves still render
 - Pure HTML + CSS + JavaScript (no framework, no build step)
 - Deployed via GitHub Pages from the `main` branch
@@ -30,15 +32,18 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - **ROTK Designer** — map layout, visual style for cities/officers, game menu
 - **ROTK Developer** — implements features, map, graphics, i18n system; opens pull requests to `main`
 - **ROTK Localization** — owns English + Traditional Chinese strings (`en.json` / `zh-Hant.json`)
-- **ROTK Game Tester** — verifies the live site after updates
+- **ROTK Game Tester** — writes the tests for each new feature, checks its screens, and confirms the live site loads after a deploy
 
 ## Workflow
-1. Requirement comes in
-2. Designer produces spec
-3. Localization prepares strings if needed
-4. Developer implements on a branch and opens a pull request to `main`
-5. The pull request is reviewed and merged into `main`
-6. Game Tester verifies the live GitHub Pages site
+GitHub runs the tests in `tests/` on every pull request, so nobody replays old features by hand.
+
+1. A requirement comes in with numbered test cases
+2. Designer produces a spec, and Localization prepares strings, if needed
+3. **Developer** builds it on a branch and runs `node tests/run.js`. Fix every failure before opening the pull request to `main`
+4. **Tester, before merge:** add `tests/suites/<id>.js` with one test per numbered case, add the id to `tests/suites.txt`, and push both to the same branch. Run only that suite, then look at the new screens on desktop and phone in both languages. After a fix, rerun only what failed
+5. **Reviewer** starts once the check "Play the game in a browser" is green. Review only the changes, and confirm that every numbered case has a test and that no test was weakened
+6. Merge into `main` only when the check is green and the review passes
+7. **Tester, after deploy:** confirm that the live site loads and `version.json` shows the new version
 
 ## Key Files
 - `index.html` — Title/Setup screen, HUD markup and History panel
@@ -48,6 +53,7 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `data/city-sizes.json` — city size `needs`, reserved `gold`/`food`/`walls`, and starting sizes, with `data/city-sizes-fallback.js` for `file://` and bad values
 - `data/troop-types.json` — recruit `extraGold` per 100 soldiers and each city's starting spearmen / cavalry / archers shares, with `data/troop-types-fallback.js` for `file://` and bad values
 - `data/battle.json` — river and mountain road lists, seasonal weather odds, and march and battle numbers, with `data/battle-fallback.js` for `file://` and bad values
+- `data/loyalty.json` — gift and rank costs, loyalty changes and places per rank, with `data/loyalty-fallback.js` for `file://` and bad values
 - `map-data.js` — city positions keyed by city id, coastline, rivers, mountain ranges and plains
 - `map-art.js` — generates the relief terrain and territory borders from `map-data.js`
 - `map.js` — SVG map layers, selection, pan and zoom
@@ -60,6 +66,7 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - `tools/city-sizes.js` — regenerates `data/city-sizes-fallback.js` from `data/city-sizes.json`
 - `tools/troop-types.js` — regenerates `data/troop-types-fallback.js` from `data/troop-types.json`
 - `tools/battle.js` — regenerates `data/battle-fallback.js` from `data/battle.json`
+- `tools/loyalty.js` — regenerates `data/loyalty-fallback.js` from `data/loyalty.json`
 - `tools/version.js` — adds a content hash (`?v=...`) to every local CSS and JS URL in `index.html` and writes the page version to `index.html` and `version.json`
 - `version.json` — the current page version, checked by an inline script in `index.html`
 - `tests/` — browser tests, run by GitHub on every pull request; see `tests/README.md`
@@ -79,17 +86,17 @@ These specialized agents exist in the Grok chat system and coordinate work:
 
 ## Data Structures (current)
 - Faction: id, color, capital, ruler
-- Officer: id, faction (null for a free officer), leadership, force, intelligence, loyalty, location, and an optional `appears` year before which the officer is hidden
+- Officer: id, faction (null for a free officer), leadership, force, defense, intelligence, charm, loyalty, `rank` (`officer`, `general` or `senior`), location, and an optional `appears` year before which the officer is hidden
 - City: id, owner, population, importance (1–3, historical), agriculture, commerce, gold, troops, `units` (`spearmen`, `cavalry`, `archers`), neighbors, `size` (`small`, `medium` or `large`), and an optional `periodName` flag that shows the `period.<id>` name in the city details
 - Names are stored only in the locale files as `faction.<id>`, `officer.<id>` and `city.<id>`. City ids stay stable when a display name changes; `beiping` is shown as Ji 薊
 - Roads are the union of both directions of the neighbor lists. Each road is `open`, `river` or `mountain`
 - UI state: `ui { lang, screen, selectedCityId, drawerTab, logOpen, camera { x, y, k }, pickedFaction, selectedOfficerId, selectedRecruitOfficerId, selectedRecruitType, recruitAmount, historyOpen, historyFilter, historyFaction, dataNotices }` (`null` auto-picks the suggested officer or the current recruit maximum, `""` is No officer). `selectedRecruitType` is `spearmen`, `cavalry` or `archers` and is not saved. `dataNotices` holds title-screen locale keys and is not saved
 - Chronicle entry: `{ key, vars }` plus optional `year`, `month`, `faction` and `kind`. Saves keep `SAVE_VERSION` 1 and write those fields only when present
-- Game state: `gameState { year, month, turn, gold, food, actedCities, recruitedCities, actedOfficers, seed, weather, rivals, marchedTroops, activeBattle }`
+- Game state: `gameState { year, month, turn, gold, food, actedCities, recruitedCities, actedOfficers, seed, weather, rivals, marchedTroops, activeBattle, giftedOfficers, rankChangedOfficers }`
 - Player starts as Liu Bei at Xinye in month 7 of 201
 
 ## Open Questions
-- Whether to add Politics and Charm officer stats
+- Whether to add a Politics officer stat
 
 ## Decisions
 - Develop and turns are decided: only End Turn advances the turn.
