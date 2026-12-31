@@ -33,6 +33,8 @@ These specialized agents exist in the Grok chat system and coordinate work:
 - **ROTK Developer** — implements features, map, graphics, i18n system; opens pull requests to `main`
 - **ROTK Localization** — owns English + Traditional Chinese strings (`en.json` / `zh-Hant.json`)
 - **ROTK Game Tester** — writes the tests for each new feature, checks its screens, and confirms the live site loads after a deploy
+- **ROTK Reviewer** — reviews pull request changes after CI is green; confirms every numbered test case has a test and no test was weakened
+- **ROTK History Researcher** — finds, verifies and recommends historical data for cities, officers, factions, map geography and events before design when needed
 
 ## Workflow
 GitHub runs the tests in `tests/` on every pull request, so nobody replays old features by hand.
