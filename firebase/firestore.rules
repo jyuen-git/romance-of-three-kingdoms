@@ -1,0 +1,25 @@
+rules_version = '2';
+// Who may read and write cloud saves. Test with: cd firebase && npm install && npm test
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/saves/{slot} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function valid() {
+        let d = request.resource.data;
+        return slot in ['auto', 'slot1', 'slot2', 'slot3']
+          && d.keys().hasOnly(['schemaVersion', 'revision', 'updatedAt',
+                               'deviceId', 'summary', 'state'])
+          && d.schemaVersion is int
+          && d.state is string && d.state.size() < 500000
+          && d.updatedAt == request.time;
+      }
+      allow read, delete: if mine();
+      allow create: if mine() && valid()
+        && request.resource.data.revision == 1;
+      allow update: if mine() && valid()
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+  }
+}

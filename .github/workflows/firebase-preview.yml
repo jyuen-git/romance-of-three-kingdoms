@@ -1,0 +1,38 @@
+name: Firebase preview
+
+# Puts each pull request on its own link in the test project. Does nothing until firebase/projects.env is filled in.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+  checks: write
+  pull-requests: write
+
+concurrency:
+  group: firebase-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Deploy a preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - id: firebase
+        run: grep -E '^[A-Z_]+=[a-z0-9-]*$' firebase/projects.env >> "$GITHUB_OUTPUT"
+      - uses: google-github-actions/auth@v3
+        if: steps.firebase.outputs.TEST_NUMBER != ''
+        with:
+          workload_identity_provider: projects/${{ steps.firebase.outputs.TEST_NUMBER }}/locations/global/workloadIdentityPools/github/providers/rotk
+          service_account: github-deploy@${{ steps.firebase.outputs.TEST_PROJECT }}.iam.gserviceaccount.com
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: steps.firebase.outputs.TEST_NUMBER != ''
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          projectId: ${{ steps.firebase.outputs.TEST_PROJECT }}
+          expires: 14d
+          firebaseToolsVersion: 16.0.1
