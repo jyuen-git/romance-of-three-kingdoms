@@ -1,0 +1,40 @@
+const {chromium,devices}=require('playwright');const U=process.argv[2];
+const D={viewport:{width:1366,height:768}},P=devices['iPhone 13'];
+const PK='#develop-officer:visible,#develop-officer-quick:visible,#develop-officer-rail:visible';const pickO=async(p,re)=>{const l=p.locator(PK);const o=await l.locator('option').evaluateAll(a=>a.map(e=>[e.value,e.textContent]));const x=o.find(e=>re.test(e[1]));if(!x)throw Error('no officer '+re+' in '+o.map(e=>e[1]));await l.selectOption(x[0])};const LB=/Liu Bei|劉備/;
+(async()=>{const b=await chromium.launch({proxy:U.includes('localhost')?undefined:{server:process.env.HTTPS_PROXY}});const res=[],errs=[];
+async function run(id,o,f){if(process.env.ONLY&&!process.env.ONLY.split('|').some(x=>id===x))return;const c=await b.newContext(o),p=await c.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errs.push(id+': '+e.message));p.on('console',m=>m.type()=='error'&&errs.push(id+': '+m.text()));
+const phone=!!o.isMobile,ck=[];const hit=s=>phone?p.tap(s):p.click(s);const CV='#develop-commerce:visible,#develop-commerce-quick:visible,#develop-commerce-rail:visible';const DV='#develop-agri:visible,#develop-agri-quick:visible,#develop-agri-rail:visible',ET='#end-turn:visible,#end-turn-quick:visible,#end-turn-rail:visible';
+const k={p,hit,phone,ok:(n,v,g)=>ck.push([v?'ok':'BAD',n,v?'':JSON.stringify(g)]),
+open:async()=>{await p.goto(U);await p.locator('#new-game').waitFor()},reload:async()=>{await p.reload();await p.locator('#new-game').waitFor()},
+pick:re=>pickO(p,re),opts:()=>p.locator(PK).locator('option').allTextContents(),sel:()=>p.locator(PK).evaluate(e=>e.selectedOptions[0].textContent),marks:()=>p.evaluate(()=>[...document.querySelectorAll('#officers [data-acted]')].map(e=>e.innerText.replace(/\s+/g,' '))),dev:()=>hit(DV),com:()=>hit(CV),cbtn:()=>p.locator(CV),anote:()=>p.locator('#develop-agri-note:visible,#develop-quick-note:visible,#develop-rail-note:visible').innerText(),cnote:()=>p.locator('#develop-commerce-note:visible,#develop-quick-note:visible,#develop-rail-note:visible').innerText(),end:()=>hit(ET),btn:()=>p.locator(DV),dlg:()=>p.locator('#new-game-dialog').isVisible(),cont:()=>hit('#continue'),
+menu:()=>hit('#menu-open-nav:visible,#menu-open:visible'),title:async()=>{await k.menu();await hit('#menu-title')},
+st:()=>p.evaluate(()=>{const c=getCity('xinye');return{y:gameState.year,m:gameState.month,t:gameState.turn,g:gameState.gold,a:c.agriculture,c:c.commerce,f:gameState.food,food:document.querySelector('#status-food').innerText.replace(/,/g,''),pop:c.population,tr:c.troops,scr:ui.screen,bar:document.querySelector('#status').innerText.replace(/\s+/g,' '),log:[...document.querySelectorAll('#log .log-entry')].map(e=>e.textContent)}}),
+is:async(n,e)=>{const s=await k.st();k.ok(n+' '+JSON.stringify(e),Object.keys(e).every(q=>s[q]===e[q])&&s.bar.replace(/,/g,'').includes(String(s.g)),s);return s},
+mk2:async()=>{await k.open();await hit('#new-game');await k.com();await k.is('develop commerce',T1,true,true);await k.end();return k.is('end turn',T2,false,false)},
+mil:async()=>{phone?await hit('#game-nav [data-sheet="military"]'):await hit('#tab-military')},rec:()=>hit('#recruit-btn'),rnote:()=>p.locator('#recruit-note').innerText(),rsel:()=>p.locator('#recruit-officer').evaluate(e=>e.selectedOptions[0].textContent),ropts:()=>p.locator('#recruit-officer option').allTextContents(),amt:()=>p.locator('#recruit-amount').evaluate(e=>[+e.value,Math.max(...[...e.options].map(o=>+o.value))].join('/')),rpick:async re=>{const o=await p.locator('#recruit-officer option').evaluateAll(a=>a.map(e=>[e.value,e.textContent]));await p.locator('#recruit-officer').selectOption(o.find(x=>re.test(x[1]))[0])},warn:async()=>{const l=p.locator('#end-turn-warning:visible,#end-turn-warning-quick:visible,#end-turn-warning-rail:visible');return await l.count()?await l.first().innerText():''},off:()=>p.locator('#recruit-btn').isDisabled(),
+};
+try{await f(k)}catch(e){ck.push(['BAD','threw',e.message.split('\n')[0]])}
+await p.screenshot({path:`shots/${id}.png`});res.push([id,ck.every(x=>x[0]=='ok')?'PASS':'FAIL',ck.map(x=>x.join(' ').trim()).join('; ')]);await c.close()}
+
+const SQ=/Sun Qian|孫乾/,GY=/Guan Yu|關羽/;
+const nu=async(k,zh)=>{await k.open();if(zh)await k.hit('[data-lang="zh-Hant"] >> visible=true');await k.hit('#new-game')};
+const shut=async k=>{if(k.phone&&await k.p.locator('#sheet-close').isVisible())await k.hit('#sheet-close')};
+const cityTo=async(k,id)=>{await shut(k);const pt=await k.p.evaluate(id=>{for(const el of document.querySelectorAll('#map [data-city],#map [data-select],#map [data-id]')){if((el.dataset.city||el.dataset.select||el.dataset.id)!==id)continue;const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(el.contains(document.elementFromPoint(x,y)))return{x,y}}},id);if(!pt)throw Error('no marker '+id);k.phone?await k.p.touchscreen.tap(pt.x,pt.y):await k.p.mouse.click(pt.x,pt.y);k.ok('selected '+id,await k.p.evaluate(()=>ui.selectedCityId)===id)};
+const G='rgb(47, 111, 78)',B='rgb(44, 76, 126)',T={viewport:{width:1180,height:820},hasTouch:true},T2={viewport:{width:1024,height:768},hasTouch:true};
+const look=k=>k.p.evaluate(()=>{const d=document.querySelector('#city-details'),b=d.querySelector('.holder-badge'),r=b.getBoundingClientRect(),c=getComputedStyle(b);return{vis:!!d.offsetParent,bars:[...d.querySelectorAll('.stat-row .bar > span')].map(e=>getComputedStyle(e).backgroundColor),pct:[...d.querySelectorAll('.stat-row .bar > span')].map(e=>Math.round(100*e.getBoundingClientRect().width/e.parentElement.getBoundingClientRect().width)),badge:c.backgroundColor,txt:b.innerText,ink:c.color,seen:r.width>0&&r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),top:getComputedStyle(d).borderTopColor,topw:getComputedStyle(d).borderTopWidth}});
+const is=async(k,c,n,re,pct)=>{const l=await look(k);k.ok(JSON.stringify([l.bars,l.pct,l.badge,l.txt,l.top,l.topw]),l.vis&&l.bars.length===n&&l.bars.every(x=>x===c)&&l.badge===c&&l.seen&&re.test(l.txt)&&(!pct||l.pct.join()===pct)&&l.ink!==c&&l.top===c&&parseFloat(l.topw)>0,l)};
+const X=/Liu Bei|劉備/,CC=/Cao Cao|曹操/;
+const t13=async k=>{await is(k,G,3,X,'40,30,58');await cityTo(k,'xuchang');await is(k,B,2,CC);await cityTo(k,'xinye');await is(k,G,3,X,'40,30,58')};
+const city=async k=>{if(!await k.p.locator('#city-details').isVisible())await k.p.evaluate(()=>openSheet('city'));await k.p.waitForTimeout(350)};
+await Promise.all([
+run('B6-T1',T,async k=>{await nu(k);const l=await look(k);k.ok(l.bars+' '+l.pct,l.bars.join()===[G,G,G].join()&&l.pct.join()==='40,30,58',l);await k.p.screenshot({path:'shots/B6-tab.png'})}),
+run('B6-T2',T,async k=>{await nu(k);const l=await look(k);k.ok(l.txt+' '+l.badge+' '+l.top+' '+l.topw,l.seen&&/Holder: Liu Bei/.test(l.txt)&&l.badge===G&&l.top===G&&parseFloat(l.topw)>0,l)}),
+run('B6-T3',T,async k=>{await nu(k);await t13(k)}),
+run('B6-T4',T,async k=>{await nu(k);await k.p.evaluate(()=>{getCity("xinye").agriculture=60;getCity("xinye").commerce=60;render()});const l=await look(k);k.ok(JSON.stringify([l.bars,l.pct]),l.bars[0]===G&&l.bars[1]===G&&/^rgb\((1[5-9]\d|2\d\d), \d\d, \d\d\)$/.test(l.bars[2])&&l.pct[2]===100,l)}),
+run('B6-T5',T2,async k=>{await nu(k,1);await t13(k);k.ok('zh badge',/所屬/.test((await look(k)).txt))}),
+run('B6-T6',T,async k=>{await nu(k);await k.p.setViewportSize({width:820,height:1180});await k.p.waitForTimeout(400);await city(k);await is(k,G,3,X);await k.p.setViewportSize({width:1180,height:820});await k.p.waitForTimeout(400);await is(k,G,3,X)}),
+run('B6-T7a desktop',D,async k=>{await nu(k);await is(k,G,3,X,'40,30,58')}),
+run('B6-T7b phone',P,async k=>{await nu(k);await city(k);await is(k,G,3,X,'40,30,58')}),
+run('B6-extra unclaimed city',T,async k=>{await nu(k);await cityTo(k,'jianning');const l=await look(k);k.ok('unclaimed '+l.txt+' '+l.badge,l.seen&&l.badge!=='rgba(0, 0, 0, 0)'&&l.badge!==G,l)})
+]);
+res.sort((a,b)=>a[0]<b[0]?-1:1).forEach(r=>console.log(r.join(' | ')));console.log('errors',JSON.stringify(errs));await b.close()})()

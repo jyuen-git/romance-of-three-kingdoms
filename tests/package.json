@@ -1,0 +1,7 @@
+{
+  "name": "rotk-tests",
+  "private": true,
+  "description": "Browser tests for the game. The game itself has no build step and no dependencies.",
+  "scripts": { "test": "node run.js" },
+  "devDependencies": { "playwright": "1.63.0" }
+}
