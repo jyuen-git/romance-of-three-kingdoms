@@ -50,7 +50,7 @@ GitHub runs the tests in `tests/` on every pull request, so nobody replays old f
 ## Key Files
 - `index.html` — Title/Setup screen, HUD markup and History panel
 - `styles.css` — design tokens (`:root`) and layout
-- `game.js` — world data, game actions and `render()`
+- `game-*.js` — the game code, loaded in this order by `index.html`, all sharing one global scope: `game-world.js` (warlords, cities, officers, settings and `gameState`), `game-rules.js` (lookups and calculations), `game-actions.js` (Develop and Recruit), `game-battle.js` (March and battles), `game-turns.js` (gifts, ranks, End Turn, new game and the log), `game-data-files.js` (loading and checking `data/*.json`), `game-saves.js`, `game-screen.js` (`render()`, title, top bar and city panel), `game-screen-military.js`, `game-screen-people.js` (officers and History) and `game-input.js` (clicks, dialogs and startup). Search only the file you need
 - `data/officer-stats.json` — officer stats loaded at startup, with `data/officer-stats-fallback.js` for `file://` and bad values
 - `data/city-sizes.json` — city size `needs`, reserved `gold`/`food`/`walls`, and starting sizes, with `data/city-sizes-fallback.js` for `file://` and bad values
 - `data/troop-types.json` — recruit `extraGold` per 100 soldiers and each city's starting spearmen / cavalry / archers shares, with `data/troop-types-fallback.js` for `file://` and bad values

@@ -34,7 +34,7 @@ Open `index.html` in a browser, or serve the folder with any static server.
 ## Files
 - `index.html` — page structure for the Title/Setup screen and the HUD
 - `styles.css` — design tokens and layout
-- `game.js` — world data, game rules and rendering
+- `game-*.js` — world data, game rules, saves, screens and input, one file each (listed in `AGENTS.md`)
 - `data/officer-stats.json` — Leadership, Force, Defense, Intelligence, Charm and Loyalty for every officer
 - `data/officer-stats-fallback.js` — generated copy of those stats for opening `index.html` as a file
 - `data/city-sizes.json` — size thresholds and each city's starting size
