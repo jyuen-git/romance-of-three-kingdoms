@@ -10,8 +10,8 @@ Use these rules to decide without asking John. Ask only when they don't settle t
 ## 1. Retro soul, modern frictionless UX
 - Preserve the strategic depth, hex/grid tactics and 16-bit pixel/portrait charm of 90s Koei classics.
 - Eliminate menu bloat and repetitive clicks.
-- The look is full 16-bit: pixel map, castles and portraits, with blue and gold menu frames. Battles the player commands are fought on a hex board.
-- Both replace today's look and battles through their own approved specs. Don't add parts of them to other work.
+- The look is full 16-bit: pixel map, castles and portraits, with blue and gold menu frames. It replaces today's look through its own approved specs, so don't add parts of it to other work.
+- Battles stay simple for now, played in rounds. A hex board comes after the other core features. Don't build or prepare for it until John asks.
 
 ## 2. Touch-first, desktop-native
 - Design every screen for phones and tablets first, with tap targets of at least 44 px.

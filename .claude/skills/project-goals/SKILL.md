@@ -23,7 +23,7 @@ A player can:
 - manage city stats (farming, commerce, order)
 - recruit and assign officers
 - carry out diplomacy
-- fight a multi-unit tactical battle on a hex board to victory or defeat
+- fight a battle to victory or defeat. For now it is played in rounds. Commanding several units on a hex board comes after the other core features
 
 ## 4. Zero hardcoded strings
 - All UI text, officer bios and event dialogues load from the locale files, `en` and `zh-Hant`.
