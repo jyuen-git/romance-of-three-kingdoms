@@ -23,7 +23,7 @@ A player can:
 - manage city stats (farming, commerce, order)
 - recruit and assign officers
 - carry out diplomacy
-- fight a multi-unit tactical battle to victory or defeat
+- fight a multi-unit tactical battle on a hex board to victory or defeat
 
 ## 4. Zero hardcoded strings
 - All UI text, officer bios and event dialogues load from the locale files, `en` and `zh-Hant`.
