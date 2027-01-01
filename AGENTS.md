@@ -76,15 +76,12 @@ GitHub runs the tests in `tests/` on every pull request, so nobody replays old f
 
 ## Conventions
 - Before opening a pull request, run `node tests/run.js` and fix any failure. When a feature changes an older result on purpose, correct that test in the same pull request and say so; never delete or skip a test to make it pass.
-- Game actions such as `develop(cityId, kind, officerId)`, `recruit(cityId, amount, officerId, troopType)` and `march(fromCityId, toCityId, sentUnits, officerIds)` change state and return `{ ok, messageKey, vars }`. They never touch the DOM. `endTurn()` may also return `desertion: { messageKey, vars }` and `growth: [{ city, size, faction }]`.
+- Game actions such as `develop(cityId, kind, officerId)`, `recruit(cityId, amount, officerId, troopType)` and `march(fromCityId, toCityId, sentUnits, officerIds)` change state and return `{ ok, messageKey, vars }`. `endTurn()` may also return `desertion: { messageKey, vars }` and `growth: [{ city, size, faction }]`.
 - `loadDataFile(path, fallback, noticeKey)` fetches a `data/*.json` file with no cache. If the whole file cannot be read over HTTP, it warns, records a title notice, and returns the fallback.
 - `render()` draws the UI from `gameState`, `cities`, `officers` and `ui`.
 - Every user-visible string lives in the locale files. Use named placeholders such as `{city}`.
-- After changing a locale file, run `node tools/locales.js` and commit the updated `locales/fallback.js`, `index.html` and `version.json`.
-- After changing any CSS or JS file or `index.html`, run `node tools/version.js` and commit the updated `index.html` and `version.json`. GitHub Pages caches files for 10 minutes, and these versions make browsers pick up new deploys. `node tools/version.js --check` fails if the versions are out of date.
 - Over HTTP, the inline script in `index.html` compares its version with `version.json` and reloads a stale cached page at most once per version. It does nothing on `file://`.
-- Keep Traditional Chinese text at 13 px or larger.
-- Take colors and fonts from the tokens in `styles.css`. Map colors use the `--map-*` tokens.
+- Map colors use the `--map-*` tokens.
 
 ## Data Structures (current)
 - Faction: id, color, capital, ruler
