@@ -1,8 +1,8 @@
-// Opens every panel and dialog at three screen sizes in both languages. Checks that every button is in reach,
+// Opens every panel and dialog at six screen sizes in both languages. Checks that every button is in reach,
 // that keyboard focus comes back after closing, and that Chinese text is 13 px or larger.
 // A new panel or dialog must be opened here too: the last case fails until it is.
 const { suite } = require("./lib");
-const SIZES = [[1366, 768], [360, 640], [568, 320]];
+const SIZES = [[1366, 768], [360, 640], [568, 320], [375, 667], [768, 1024], [1440, 900]];
 
 // Controls in the box that a player can't reach, even by scrolling it.
 const unreachable = (k, box) => k.ev((box) => {
