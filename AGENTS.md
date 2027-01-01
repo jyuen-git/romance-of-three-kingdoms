@@ -29,6 +29,8 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 
 Before a product, UI, art, history, text or game logic decision, read `.claude/skills/design-principles/SKILL.md` (`/design-principles`).
 
+Before writing or changing a feature, also read John's [goals](https://github.com/jyuen-git/romance-of-three-kingdoms-backlog/blob/main/GOALS.md) and [game design](https://github.com/jyuen-git/romance-of-three-kingdoms-backlog/blob/main/DESIGN.md) in the private backlog repository. An approved spec wins over them.
+
 ## Bot Team (Grok Bots)
 These specialized agents exist in the Grok chat system and coordinate work:
 - **ROTK Designer** — map layout, visual style for cities/officers, game menu
