@@ -1,0 +1,61 @@
+name: Firebase save rules
+
+# Tests the cloud save rules when they change. Deploying them is always a separate, manual run,
+# because a wrong rule can expose or lock every player's saves. Get John's approval first.
+on:
+  pull_request:
+    paths: ["firebase/**", "firebase.json", ".github/workflows/firebase-rules.yml"]
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Where to deploy the rules
+        type: choice
+        options: [test, live]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test the save rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - working-directory: firebase
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+  deploy:
+    name: Deploy the save rules
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - id: firebase
+        env:
+          KIND: ${{ inputs.project }}
+        run: |
+          . firebase/projects.env
+          if [ "$KIND" = live ]; then id=$LIVE_PROJECT number=$LIVE_NUMBER; else id=$TEST_PROJECT number=$TEST_NUMBER; fi
+          [ -n "$number" ] || { echo "firebase/projects.env has no $KIND project yet"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/${{ steps.firebase.outputs.number }}/locations/global/workloadIdentityPools/github/providers/rotk
+          service_account: github-deploy@${{ steps.firebase.outputs.id }}.iam.gserviceaccount.com
+      - run: npx --yes firebase-tools@16.0.1 deploy --only firestore --project "${{ steps.firebase.outputs.id }}" --non-interactive
