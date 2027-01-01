@@ -27,6 +27,8 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 3. **Extensible i18n**: Structure so additional languages can be added easily later
 4. Keep it simple and beginner-friendly (vanilla HTML/CSS/JS preferred)
 
+Before a product, UI, art, history, text or game logic decision, read `.claude/skills/design-principles/SKILL.md` (`/design-principles`).
+
 ## Bot Team (Grok Bots)
 These specialized agents exist in the Grok chat system and coordinate work:
 - **ROTK Designer** — map layout, visual style for cities/officers, game menu
