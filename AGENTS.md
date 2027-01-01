@@ -27,7 +27,7 @@ Single-player browser strategy/RPG inspired by classic mid-90s online Romance of
 3. **Extensible i18n**: Structure so additional languages can be added easily later
 4. Keep it simple and beginner-friendly (vanilla HTML/CSS/JS preferred)
 
-Before a product, UI, art, history, text or game logic decision, read `.claude/skills/design-principles/SKILL.md` (`/design-principles`).
+Before a product, UI, art, history, text or game logic decision, read `.claude/skills/design-principles/SKILL.md` (`/design-principles`). When scoping work, and before merging, check `.claude/skills/project-goals/SKILL.md` (`/project-goals`).
 
 Before writing or changing a feature, also read John's [goals](https://github.com/jyuen-git/romance-of-three-kingdoms-backlog/blob/main/GOALS.md) and [game design](https://github.com/jyuen-git/romance-of-three-kingdoms-backlog/blob/main/DESIGN.md) in the private backlog repository. An approved spec wins over them.
 
